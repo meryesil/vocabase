@@ -129,7 +129,7 @@ async function removeSection(id) {
 
       <!-- Minimal Progress Strip & Countdown -->
       <div v-if="vocab.stats" class="gamify-strip glass-card">
-        <div class="strip-item clickable-strip" @click="router.push('/words?learned=1')" title="Öğrenilen kelimelerinizi görmek için tıklayın">
+        <div class="strip-item clickable-strip" style="justify-content: flex-start;" @click="router.push('/words?learned=1')" title="Öğrenilen kelimelerinizi görmek için tıklayın">
           <span class="strip-icon">🎯</span>
           <div class="strip-text">
             <span class="strip-val">{{ vocab.stats.learned || 0 }} <span class="val-sub">/ {{ vocab.stats.totalWords || 0 }}</span></span>
@@ -137,7 +137,7 @@ async function removeSection(id) {
           </div>
         </div>
         
-        <div class="strip-item countdown-item" v-if="examDate">
+        <div class="strip-item countdown-item" style="justify-content: center;" v-if="examDate">
           <span class="strip-icon timer-icon">⏳</span>
           <div class="strip-text">
             <div class="countdown-display">
@@ -152,7 +152,7 @@ async function removeSection(id) {
             <span class="strip-lbl">{{ examLabels[userExamGoal] || 'Sınav' }} İçin Kalan Süre</span>
           </div>
         </div>
-        <div class="strip-item" v-else>
+        <div class="strip-item" style="justify-content: center;" v-else>
           <span class="strip-icon timer-icon">⏳</span>
           <div class="strip-text">
             <span class="strip-val">Hazırlık Sürüyor</span>
@@ -160,7 +160,7 @@ async function removeSection(id) {
           </div>
         </div>
 
-        <div class="strip-item">
+        <div class="strip-item" style="justify-content: flex-end;">
           <span class="strip-icon" style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.3);">📚</span>
           <div class="strip-text">
             <span class="strip-val">{{ vocab.stats.sectionCount || 0 }}</span>
