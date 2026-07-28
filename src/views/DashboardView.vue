@@ -159,6 +159,14 @@ async function removeSection(id) {
             <span class="strip-lbl">{{ examLabels[userExamGoal] || 'Akademik' }} Hedefi</span>
           </div>
         </div>
+
+        <div class="strip-item">
+          <span class="strip-icon" style="background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.3);">📚</span>
+          <div class="strip-text">
+            <span class="strip-val">{{ vocab.stats.sectionCount || 0 }}</span>
+            <span class="strip-lbl">Özel Kategori</span>
+          </div>
+        </div>
       </div>
 
       <!-- Quick Actions Banner for Starter Packs -->
