@@ -56,4 +56,9 @@ dist/
 
 # Sistem Dosyaları
 .DS_Store
-Thumbs.db
+Thumbs.db 
+# Ekstra Gvenlik
+server/.env
+server/*.db
+server/*.sqlite*
+

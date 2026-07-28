@@ -50,7 +50,7 @@ const currentQuestion = computed(() => questions.value[currentIndex.value] || nu
 
 onBeforeRouteLeave((to, from, next) => {
   if (activeMode.value !== 'menu' && activeMode.value !== 'result' && totalAnswered.value > 0) {
-    const confirmLeave = window.confirm('⚠️ Seans henüz bitmedi! Çıkarsanız bu seansta kazandığınız XP\'leri kaybedeceksiniz. Çıkmak istediğinize emin misiniz?')
+    const confirmLeave = window.confirm('⚠️ Seans henüz bitmedi! Çıkarsanız bu seansta elde ettiğiniz ilerlemeyi kaybedeceksiniz. Çıkmak istediğinize emin misiniz?')
     if (confirmLeave) {
       earnedXpTotal.value = 0
       next()
@@ -352,7 +352,7 @@ const academicRank = computed(() => {
 })
 
 function confirmExitMenu() {
-  if (confirm('⚠️ Seans devam ediyor! Menüye dönerseniz bu seansta kazandığınız XP\'ler kaybedilecektir. Çıkmak istediğinize emin misiniz?')) {
+  if (confirm('⚠️ Seans devam ediyor! Menüye dönerseniz bu seansta elde ettiğiniz ilerleme kaybedilecektir. Çıkmak istediğinize emin misiniz?')) {
     earnedXpTotal.value = 0
     activeMode.value = 'menu'
   }
@@ -377,7 +377,7 @@ function previousQuestion() {
         <header class="menu-header">
           <h1>⚡ Akıllı Quiz & Eğlenceli Çalışma Merkezi</h1>
           <p class="subtitle">
-            Hafızanızı güçlendirmek, bağlaç ve kelimeleri kalıcı öğrenmek için dilediğiniz oyun veya test modunu seçin.
+            Hafızanızı güçlendirmek, bağlaç ve kelimeleri kalıcı öğrenmek için dilediğiniz test modunu seçin.
           </p>
 
           <div v-if="errorMsg" class="error-banner glass-card">⚠️ {{ errorMsg }}</div>
@@ -409,8 +409,7 @@ function previousQuestion() {
             <div class="mode-icon mc-icon">🎯</div>
             <div class="mode-info">
               <h3>Çoktan Seçmeli Akıllı Quiz</h3>
-              <p>İngilizce kelimeyi görün, 4 seçenek arasından doğru Türkçe anlamı hızlıca bulun. Anında feedback & XP puanı kazanın!</p>
-              <span class="mode-tag">+10 XP / Doğru</span>
+              <p>İngilizce kelimeyi görün, 4 seçenek arasından doğru Türkçe anlamı hızlıca bulun ve testinizi tamamlayın.</p>
             </div>
           </div>
 
@@ -419,16 +418,14 @@ function previousQuestion() {
             <div class="mode-info">
               <h3>Dinamik Bilgi Kartları (Flashcard)</h3>
               <p>Önce kelimeyi veya bağlacı düşünün, kartı çevirip anlamını ve örnek cümlesini görün. Kendi kendinizi test edin.</p>
-              <span class="mode-tag">+5 XP / Tekrar</span>
             </div>
           </div>
 
           <div class="mode-card glass-card" @click="startQuiz('match')">
             <div class="mode-icon match-icon">🧩</div>
             <div class="mode-info">
-              <h3>Hızlı Eşleştirme Oyunu (Speed Match)</h3>
-              <p>Ekrandaki İngilizce ve Türkçe kartları doğru eşleştirip tahtayı en hızlı şekilde temizleyin. Eğlenceli ve akılda kalıcı!</p>
-              <span class="mode-tag">+8 XP / Eşleşme</span>
+              <h3>Hızlı Eşleştirme Modu (Speed Match)</h3>
+              <p>Ekrandaki İngilizce ve Türkçe kartları doğru eşleştirip eşleşmeleri tamamlayın. Pratik ve akılda kalıcı!</p>
             </div>
           </div>
 
@@ -437,7 +434,6 @@ function previousQuestion() {
             <div class="mode-info">
               <h3>Örnek Cümlede Boşluk Doldurma</h3>
               <p>İngilizce kelimenin örnek cümlesindeki yerini doğru harflerle yazarak doldurun. YÖKDİL cloze-test becerinizi katlayın.</p>
-              <span class="mode-tag">+12 XP / Doğru Yazım</span>
             </div>
           </div>
         </div>
@@ -463,7 +459,6 @@ function previousQuestion() {
               <div class="progress-fill" :style="{ width: `${((currentIndex + 1) / questions.length) * 100}%` }"></div>
             </div>
           </div>
-          <span class="xp-gain-badge" :key="earnedXpTotal">+{{ earnedXpTotal }} XP</span>
         </div>
 
         <div class="question-card glass-card">
@@ -512,7 +507,6 @@ function previousQuestion() {
               <div class="progress-fill" :style="{ width: `${((currentIndex + 1) / questions.length) * 100}%` }"></div>
             </div>
           </div>
-          <span class="xp-gain-badge">+{{ earnedXpTotal }} XP</span>
         </div>
 
         <div
@@ -545,13 +539,13 @@ function previousQuestion() {
             <span class="btn-ic">🔄</span> Tekrar Bakmam Lazım
           </button>
           <button class="btn btn-primary fc-rate-btn learned-btn" @click="rateFlashcard(true)">
-            <span class="btn-ic">✨</span> Çok İyi Biliyorum (+XP)
+            <span class="btn-ic">✨</span> Çok İyi Biliyorum
           </button>
         </div>
 
         <div v-else class="next-action-card glass-card">
           <div class="fc-answered-badge">
-            {{ selectedAnswer === 'yes' ? '✨ Harika! Bu kartı (+XP) olarak işaretlediniz.' : '🔄 Bu kartı tekrar çalışılacak olarak not ettik.' }}
+            {{ selectedAnswer === 'yes' ? '✨ Harika! Bu kelimeyi öğrendi olarak işaretlediniz.' : '🔄 Bu kelimeyi tekrar çalışılacak olarak not ettik.' }}
           </div>
           <button class="btn btn-primary btn-lg next-btn-spacious" @click="nextMcQuestion">
             {{ currentIndex + 1 < questions.length ? 'Sonraki Kart →' : 'Sonuçları Gör 🎉' }}
@@ -566,7 +560,6 @@ function previousQuestion() {
           <div class="progress-info">
             <span>Eşleşen: {{ matchedIds.size }} / {{ matchPairs.length }} Çift</span>
           </div>
-          <span class="xp-gain-badge">+{{ earnedXpTotal }} XP</span>
         </div>
 
         <div class="match-instructions glass-card">
@@ -627,7 +620,6 @@ function previousQuestion() {
               <div class="progress-fill" :style="{ width: `${((currentIndex + 1) / questions.length) * 100}%` }"></div>
             </div>
           </div>
-          <span class="xp-gain-badge">+{{ earnedXpTotal }} XP</span>
         </div>
 
         <div class="question-card glass-card">
@@ -679,27 +671,14 @@ function previousQuestion() {
         <h2>Tebrikler! Seansı Tamamladınız</h2>
         <p class="res-sub">Bu seans boyunca gösterdiğiniz akademik kelime performansı:</p>
 
-        <div class="rank-badge-card glass-card mt-3 mb-4">
-          <div class="rank-title" :style="{ color: academicRank.color }">{{ academicRank.title }}</div>
-          <div v-if="academicRank.next" class="rank-progress">
-            <span>Sıradaki Ünvan: <strong>{{ academicRank.next }}</strong></span>
-            <span class="xp-remaining ml-2">(-{{ academicRank.needed }} XP)</span>
-          </div>
-          <div v-else class="rank-progress">🌟 Maksimum akademik seviyeye ulaştınız!</div>
-        </div>
-
         <div class="res-stats">
           <div class="res-stat-box">
             <span class="rs-val">{{ score }} / {{ totalAnswered }}</span>
             <span class="rs-lbl">Doğru Cevap</span>
           </div>
           <div class="res-stat-box">
-            <span class="rs-val xp-txt">+{{ earnedXpTotal }} XP</span>
-            <span class="rs-lbl">Kazanılan Puan</span>
-          </div>
-          <div class="res-stat-box">
-            <span class="rs-val streak-txt">🔥 {{ vocab.stats?.streakDays || 1 }} Gün</span>
-            <span class="rs-lbl">Günlük Seri</span>
+            <span class="rs-val" style="color: #10b981;">%{{ Math.round((score / (totalAnswered || 1)) * 100) }}</span>
+            <span class="rs-lbl">Başarı Oranı</span>
           </div>
         </div>
 

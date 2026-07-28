@@ -3,13 +3,25 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
-import { getRankByXp } from '@/utils/ranks.js'
 
 const router = useRouter()
 const auth = useAuthStore()
 const vocab = useVocabularyStore()
 
 const theme = ref(localStorage.getItem('theme') || 'dark')
+
+const examLabels = {
+  yokdil: 'YÖKDİL',
+  yds: 'YDS',
+  ydt: 'YDT',
+  toefl: 'TOEFL',
+  ielts: 'IELTS',
+  pte: 'PTE',
+  kpss: 'KPSS',
+  other: 'Genel Akademik'
+}
+
+const userExamGoal = computed(() => auth.user?.exam_goal || auth.user?.examGoal || 'other')
 
 function toggleTheme() {
   const newTheme = theme.value === 'dark' ? 'light' : 'dark'
@@ -21,12 +33,6 @@ function setTheme(newTheme) {
   localStorage.setItem('theme', newTheme)
   document.documentElement.setAttribute('data-theme', newTheme)
 }
-
-const userExamGoal = computed(() => auth.user?.exam_goal || auth.user?.examGoal || 'other')
-const academicRank = computed(() => {
-  const xp = vocab.stats?.xp || 0
-  return getRankByXp(xp, userExamGoal.value).current
-})
 
 onMounted(async () => {
   document.documentElement.setAttribute('data-theme', theme.value)
@@ -49,7 +55,7 @@ function logout() {
           <div class="logo-icon custom-logo">
             <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect width="36" height="36" rx="10" fill="url(#vb-pro-bg)"/>
-              <path d="M9.5 11.5 C9.5 10.67 10.17 10 11 10 H15.2 C15.7 10 16.18 10.25 16.48 10.68 L18 12.8 L19.52 10.68 C19.82 10.25 20.3 10 20.8 10 H25 C25.83 10 26.5 10.67 26.5 11.5 C26.5 11.95 26.3 12.38 25.95 12.68 L19.45 25.18 C18.88 26.28 17.12 26.28 16.55 25.18 L10.05 12.68 C9.7 12.38 9.5 11.95 9.5 11.5 Z" fill="url(#vb-v-grad)"/>
+              <path d="M9.5 11.5 C9.5 10.67 10.17 10 11 10 H15.2 C15.7 10 16.18 10.25 16.48 10.68 L18 12.8 L19.52 10.68 C19.82 10.25 20.3 10 20.8 10 H25 C25.83 10 26.5 11.5 C26.5 11.95 26.3 12.38 25.95 12.68 L19.45 25.18 C18.88 26.28 17.12 26.28 16.55 25.18 L10.05 12.68 C9.7 12.38 9.5 11.95 9.5 11.5 Z" fill="url(#vb-v-grad)"/>
               <path d="M18 14.5 L22.2 11.8 L18 20 L13.8 11.8 L18 14.5 Z" fill="#FFFFFF" fill-opacity="0.92"/>
               <path d="M18 7 L20.8 10 L18 13 L15.2 10 L18 7 Z" fill="url(#vb-diamond-grad)"/>
               <defs>
@@ -72,34 +78,34 @@ function logout() {
           </div>
           <span class="logo-text">
             VocaBase
-            <span
-              v-if="vocab.stats"
-              class="logo-badge rank-badge-top clickable-badge"
-              :style="{ color: academicRank.color, borderColor: academicRank.border, background: academicRank.bg }"
-              :title="'XP: ' + (vocab.stats?.xp || 0) + ' -> ' + academicRank.title + ' (Ünvan basamaklarını ve XP tablosunu görmek için tıklayın)'"
-              @click.prevent="router.push('/dashboard?ranks=1')"
-            >
-              {{ academicRank.title }}
-            </span>
           </span>
         </RouterLink>
 
         <div class="nav-links">
           <RouterLink to="/dashboard" class="nav-link">Ana Sayfa</RouterLink>
           <RouterLink to="/words" class="nav-link">Defterim</RouterLink>
-          <RouterLink to="/quiz" class="nav-link quiz-link">⚡ Quiz & Oyun</RouterLink>
+          <RouterLink to="/quiz" class="nav-link quiz-link">⚡ Quiz & Öğrenme</RouterLink>
         </div>
 
         <div class="nav-user">
-          <div v-if="vocab.stats" class="gamify-badges">
-            <span class="badge-item streak-badge" title="Günlük Çalışma Serisi">
-              🔥 <strong>{{ vocab.stats.streakDays || 0 }}</strong> Gün
-            </span>
-            <span class="badge-item xp-badge clickable-badge" title="Toplam Puan - Ünvan tablosunu görmek için tıklayın" @click="router.push('/dashboard?ranks=1')">
-              ⚡ <strong>{{ vocab.stats.xp || 0 }}</strong> XP
-            </span>
+          <div class="theme-switch-inline" title="Temayı Değiştir">
+            <button
+              class="theme-opt-inline"
+              :class="{ active: theme === 'light' }"
+              @click="setTheme('light')"
+              title="Açık Tema"
+            >
+              ☀️
+            </button>
+            <button
+              class="theme-opt-inline"
+              :class="{ active: theme === 'dark' }"
+              @click="setTheme('dark')"
+              title="Koyu Tema"
+            >
+              🌙
+            </button>
           </div>
-
           <span class="user-name">{{ auth.user?.display_name }}</span>
           <button class="btn btn-ghost btn-sm logout-btn" @click="logout">Çıkış</button>
         </div>
@@ -118,28 +124,8 @@ function logout() {
       </RouterLink>
       <RouterLink to="/quiz" class="mobile-nav-item mob-quiz-item">
         <span class="mob-icon">⚡</span>
-        <span class="mob-label">Quiz & Oyun</span>
+        <span class="mob-label">Öğrenme</span>
       </RouterLink>
-    </div>
-
-    <!-- Floating Theme Switcher Pill (Üst barı bozmaz, ekranın sağ alt/üst köşesinde sabit kalır) -->
-    <div class="floating-theme-switch" title="Temayı Değiştir">
-      <button
-        class="theme-opt"
-        :class="{ active: theme === 'light' }"
-        @click="setTheme('light')"
-        title="Açık Temayı Seç"
-      >
-        <span>☀️</span> Açık
-      </button>
-      <button
-        class="theme-opt"
-        :class="{ active: theme === 'dark' }"
-        @click="setTheme('dark')"
-        title="Koyu Temayı Seç"
-      >
-        <span>🌙</span> Koyu
-      </button>
     </div>
   </div>
 </template>
@@ -198,164 +184,104 @@ function logout() {
 }
 
 .logo-text {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
-}
-
-.rank-badge-top {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid;
-  transition: all 0.3s;
-  white-space: nowrap;
-}
-
-.clickable-badge {
-  cursor: pointer;
-  user-select: none;
-}
-
-.clickable-badge:hover {
-  transform: scale(1.06);
-  box-shadow: 0 4px 12px rgba(129, 140, 248, 0.35);
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: center;
+  gap: 1.5rem;
+  flex: 2;
 }
 
 .nav-link {
   color: var(--text-secondary);
   text-decoration: none;
+  font-size: 0.9375rem;
   font-weight: 600;
-  font-size: 0.84rem;
-  padding: 0.35rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 8px;
   transition: all 0.2s;
-  white-space: nowrap;
 }
 
 .nav-link:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .nav-link.router-link-active {
-  color: var(--accent);
-  background: rgba(99, 102, 241, 0.12);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .quiz-link {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(236, 72, 153, 0.15));
-  border: 1px solid rgba(139, 92, 246, 0.3);
-  color: #c084fc;
+  color: #fbbf24;
 }
 
-[data-theme="light"] .quiz-link {
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(219, 39, 119, 0.12));
-  color: #4f46e5;
-  border-color: rgba(79, 70, 229, 0.3);
+.quiz-link:hover, .quiz-link.router-link-active {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fcd34d;
 }
 
 .nav-user {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 1.25rem;
+  flex: 1;
 }
 
-.gamify-badges {
+.theme-switch-inline {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-}
-
-.badge-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.25rem 0.55rem;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.05);
   border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.streak-badge {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.xp-badge {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-}
-
-/* Floating Theme Switcher Pill (Ekranın sağ alt/üst köşesinde sabit, barı bozmaz) */
-.floating-theme-switch {
-  position: fixed;
-  bottom: 84px;
-  right: 24px;
-  z-index: 99999;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--bg-card);
+  padding: 2px;
   border: 1px solid var(--border);
-  padding: 5px;
-  border-radius: 999px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.floating-theme-switch:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 36px rgba(129, 140, 248, 0.3);
-  border-color: var(--accent);
+[data-theme="light"] .theme-switch-inline {
+  background: rgba(0, 0, 0, 0.04);
 }
 
-.theme-opt {
-  display: inline-flex;
+.theme-opt-inline {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-  background: transparent;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   border: none;
+  background: transparent;
   cursor: pointer;
+  font-size: 0.85rem;
   transition: all 0.25s ease;
+  color: var(--text-secondary);
 }
 
-.theme-opt:hover {
-  color: var(--text-primary);
+.theme-opt-inline:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
-.theme-opt.active {
-  background: linear-gradient(135deg, #6366f1, #818cf8);
-  color: #ffffff !important;
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+[data-theme="light"] .theme-opt-inline:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.theme-opt-inline.active {
+  background: var(--accent);
+  color: white;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
 }
 
 .user-name {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-secondary);
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -371,28 +297,17 @@ function logout() {
   .nav-links {
     display: none;
   }
-  .streak-badge {
-    display: none;
-  }
   .user-name {
     display: none;
   }
   .nav-user {
-    gap: 0.4rem;
-  }
-  .rank-badge-top {
-    font-size: 0.65rem;
-    padding: 0.15rem 0.4rem;
+    gap: 0.6rem;
   }
   .logo-text {
     font-size: 1.05rem;
     gap: 0.35rem;
   }
-  .theme-toggle-btn {
-    width: 32px;
-    height: 32px;
-    font-size: 1rem;
-  }
+  
   /* 100% Solid Mobile Bottom Navigation Bar */
   .mobile-bottom-nav {
     display: flex;
@@ -446,21 +361,12 @@ function logout() {
 }
 
 @media (max-width: 480px) {
-  .rank-badge-top {
-    display: none;
-  }
   .logo-text {
     font-size: 0.95rem;
   }
   .logout-btn {
     padding: 0.3rem 0.6rem;
     font-size: 0.75rem;
-  }
-  .floating-theme-switch {
-    bottom: 76px;
-    right: 12px;
-    transform: scale(0.9);
-    transform-origin: bottom right;
   }
 }
 </style>

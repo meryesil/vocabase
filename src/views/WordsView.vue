@@ -245,7 +245,7 @@ async function handleJsonImport() {
           <select v-model="selectedSection" class="form-input filter-select">
             <option value="">📁 Tüm Bölümler</option>
             <option v-for="sec in vocab.sections" :key="sec.id" :value="sec.id">
-              {{ sec.icon }} {{ sec.name }}
+              {{ sec.name.includes(sec.icon) ? sec.name : `${sec.icon} ${sec.name}` }}
             </option>
           </select>
 
@@ -313,7 +313,7 @@ async function handleJsonImport() {
         <div v-for="word in filteredWords" :key="word.id" class="word-card glass-card">
           <div class="card-header">
             <span class="section-badge" :style="{ background: word.section_color + '25', borderColor: word.section_color }">
-              {{ word.section_icon }} {{ word.section_name }}
+              {{ word.section_name?.includes(word.section_icon) ? word.section_name : `${word.section_icon} ${word.section_name}` }}
             </span>
             <div class="card-top-right">
               <span class="type-badge">{{ word.word_type || 'Genel' }}</span>
@@ -347,17 +347,17 @@ async function handleJsonImport() {
             <div class="mini-actions-row">
               <button
                 v-if="word.mastery_level < 5 && !word.section_name?.includes('Öğrenilen')"
-                class="mini-btn learn-pill"
-                title="Öğrenildi Olarak İşaretle (Öğrenilenler Defterine Gönder)"
+                class="mini-icon-btn learn-btn"
+                title="Öğrenildi İşaretle"
                 @click="markLearned(word)"
               >
-                ✓ Öğrenildi
+                ✓
               </button>
-              <button class="mini-btn move-pill" title="İstediğin Deftere Taşı" @click="openMoveModal(word)">
-                ↗ Taşı
+              <button class="mini-icon-btn move-btn" title="Taşı" @click="openMoveModal(word)">
+                ↗
               </button>
-              <button class="mini-btn edit-pill" title="Düzenle" @click="openEdit(word)">✏️</button>
-              <button class="mini-btn del-pill" title="Sil" @click="removeWord(word.id)">✕</button>
+              <button class="mini-icon-btn edit-btn" title="Düzenle" @click="openEdit(word)">✏️</button>
+              <button class="mini-icon-btn del-btn" title="Sil" @click="removeWord(word.id)">✕</button>
             </div>
           </div>
         </div>
@@ -392,21 +392,23 @@ async function handleJsonImport() {
               <td class="example-cell">{{ word.example ? `"${word.example}"` : '-' }}</td>
               <td>
                 <span class="section-badge mini" :style="{ background: word.section_color + '22' }">
-                  {{ word.section_icon }} {{ word.section_name }}
+                  {{ word.section_name?.includes(word.section_icon) ? word.section_name : `${word.section_icon} ${word.section_name}` }}
                 </span>
               </td>
               <td class="actions-cell">
-                <button
-                  v-if="word.mastery_level < 5 && !word.section_name?.includes('Öğrenilen')"
-                  class="mini-btn learn-pill"
-                  title="Öğrenildi"
-                  @click="markLearned(word)"
-                >
-                  ✓ Öğrenildi
-                </button>
-                <button class="mini-btn move-pill" title="Taşı" @click="openMoveModal(word)">↗ Taşı</button>
-                <button class="mini-btn edit-pill" title="Düzenle" @click="openEdit(word)">✏️</button>
-                <button class="mini-btn del-pill" title="Sil" @click="removeWord(word.id)">✕</button>
+                <div class="mini-actions-row" style="justify-content: flex-start;">
+                  <button
+                    v-if="word.mastery_level < 5 && !word.section_name?.includes('Öğrenilen')"
+                    class="mini-icon-btn learn-btn"
+                    title="Öğrenildi İşaretle"
+                    @click="markLearned(word)"
+                  >
+                    ✓
+                  </button>
+                  <button class="mini-icon-btn move-btn" title="Taşı" @click="openMoveModal(word)">↗</button>
+                  <button class="mini-icon-btn edit-btn" title="Düzenle" @click="openEdit(word)">✏️</button>
+                  <button class="mini-icon-btn del-btn" title="Sil" @click="removeWord(word.id)">✕</button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -798,61 +800,59 @@ async function handleJsonImport() {
   justify-content: flex-end;
 }
 
-.mini-btn {
-  background: rgba(255, 255, 255, 0.04);
+.mini-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
-  padding: 0.18rem 0.55rem;
-  font-size: 0.72rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
 }
 
-.mini-btn:hover {
-  transform: translateY(-1px);
+[data-theme="light"] .mini-icon-btn {
+  background: rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.learn-pill {
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.12);
-  border-color: rgba(52, 211, 153, 0.25);
-}
-.learn-pill:hover {
-  background: rgba(52, 211, 153, 0.22);
+.mini-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  transform: translateY(-2px);
 }
 
-.move-pill {
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.25);
-}
-.move-pill:hover {
-  background: rgba(56, 189, 248, 0.22);
+[data-theme="light"] .mini-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
 }
 
-.edit-pill {
-  color: #fbbf24;
-  background: transparent;
-  border-color: transparent;
-  padding: 0.18rem 0.4rem;
-}
-.edit-pill:hover {
-  background: rgba(251, 191, 36, 0.12);
+.learn-btn:hover {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #10b981 !important;
+  border-color: rgba(16, 185, 129, 0.3) !important;
 }
 
-.del-pill {
-  color: #94a3b8;
-  background: transparent;
-  border-color: transparent;
-  padding: 0.18rem 0.4rem;
+.move-btn:hover {
+  background: rgba(99, 102, 241, 0.15) !important;
+  color: #6366f1 !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
 }
-.del-pill:hover {
-  color: #f87171;
-  background: rgba(248, 113, 113, 0.12);
+
+.edit-btn:hover {
+  background: rgba(251, 191, 36, 0.15) !important;
+  color: #fbbf24 !important;
+  border-color: rgba(251, 191, 36, 0.3) !important;
+}
+
+.del-btn:hover {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #ef4444 !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
 }
 
 .learned-toggle-btn.active {

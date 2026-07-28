@@ -1,9 +1,8 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
-import { getRanksList, getRankByXp } from '@/utils/ranks.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 
 const router = useRouter()
@@ -13,7 +12,6 @@ const vocab = useVocabularyStore()
 
 const showModal = ref(false)
 const showStarterModal = ref(false)
-const showRanksModal = ref(false)
 const importingPackId = ref(null)
 const newSection = ref({ name: '', description: '', icon: '📚', color: '#6366f1' })
 
@@ -30,8 +28,6 @@ const examLabels = {
 }
 
 const userExamGoal = computed(() => auth.user?.exam_goal || auth.user?.examGoal || 'other')
-const userRankInfo = computed(() => getRankByXp(vocab.stats?.xp || 0, userExamGoal.value))
-const currentRanksList = computed(() => getRanksList(userExamGoal.value))
 
 async function changeExamGoal(newGoal) {
   try {
@@ -41,9 +37,37 @@ async function changeExamGoal(newGoal) {
   }
 }
 
+const countdown = ref({ days: 0, hours: 0, mins: 0, secs: 0 })
+let countdownTimer = null
+
+const examDate = computed(() => {
+  const goal = userExamGoal.value.toLowerCase()
+  if (goal.includes('yokdil') || goal.includes('yökdil')) return new Date('2026-08-09T10:15:00')
+  if (goal.includes('yds')) return new Date('2026-11-22T10:15:00')
+  if (goal.includes('kpss')) return new Date('2026-09-06T10:15:00')
+  return null
+})
+
+function updateCountdown() {
+  if (!examDate.value) return
+  const now = new Date()
+  const diff = examDate.value - now
+  if (diff > 0) {
+    countdown.value.days = Math.floor(diff / (1000 * 60 * 60 * 24))
+    countdown.value.hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
+    countdown.value.mins = Math.floor((diff / 1000 / 60) % 60)
+    countdown.value.secs = Math.floor((diff / 1000) % 60)
+  }
+}
+
+onUnmounted(() => {
+  if (countdownTimer) clearInterval(countdownTimer)
+})
+
 onMounted(async () => {
-  if (route.query.ranks === '1') {
-    showRanksModal.value = true
+  updateCountdown()
+  if (examDate.value) {
+    countdownTimer = setInterval(updateCountdown, 1000)
   }
   await Promise.all([
     vocab.fetchSections(),
@@ -90,48 +114,49 @@ async function removeSection(id) {
         <div>
           <h1>Merhaba, {{ auth.user?.display_name }} 👋</h1>
           <p class="dash-sub">
-            <span v-if="auth.user?.exam_goal" class="exam-badge">
-              🎓 {{ examLabels[auth.user.exam_goal] || auth.user.exam_goal }} Hedefi
-            </span>
+            <RouterLink to="/onboarding" v-if="auth.user?.exam_goal" class="exam-badge clickable-badge" title="Hedefi Değiştir">
+              🎓 {{ examLabels[auth.user.exam_goal] || 'Genel Akademik' }} Hedefi ✎
+            </RouterLink>
             Dijital akademik kelime defterin & akıllı çalışma istasyonun hazır.
           </p>
         </div>
         <div class="header-actions">
-          <button class="btn btn-primary btn-glow" @click="router.push('/quiz')">⚡ Akıllı Quiz & Oyunlar</button>
+          <button class="btn btn-primary btn-glow" @click="router.push('/quiz')">⚡ Akıllı Öğrenme</button>
           <button class="btn btn-ghost" @click="router.push('/words')">📖 Tüm Defterim</button>
-          <button class="btn btn-ghost" @click="showRanksModal = true">🏆 Ünvan & XP</button>
           <button class="btn btn-ghost" @click="showModal = true">+ Yeni Bölüm</button>
         </div>
       </header>
 
-      <!-- Gamified Progress Strip -->
+      <!-- Minimal Progress Strip & Countdown -->
       <div v-if="vocab.stats" class="gamify-strip glass-card">
-        <div class="strip-item">
-          <span class="strip-icon streak-glow">🔥</span>
-          <div class="strip-text">
-            <span class="strip-val">{{ vocab.stats.streakDays || 0 }} Gün</span>
-            <span class="strip-lbl">Çalışma Serisi</span>
-          </div>
-        </div>
-        <div class="strip-item clickable-strip" @click="showRanksModal = true" title="Ünvan basamaklarını ve XP tablosunu görmek için tıklayın">
-          <span class="strip-icon xp-glow">⚡</span>
-          <div class="strip-text">
-            <span class="strip-val">{{ vocab.stats.xp || 0 }} XP</span>
-            <span class="strip-lbl">Akademik Puan 🏆</span>
-          </div>
-        </div>
         <div class="strip-item clickable-strip" @click="router.push('/words?learned=1')" title="Öğrenilen kelimelerinizi görmek için tıklayın">
           <span class="strip-icon">🎯</span>
           <div class="strip-text">
-            <span class="strip-val">{{ vocab.stats.learned || 0 }} / {{ vocab.stats.totalWords || 0 }}</span>
+            <span class="strip-val">{{ vocab.stats.learned || 0 }} <span class="val-sub">/ {{ vocab.stats.totalWords || 0 }}</span></span>
             <span class="strip-lbl">Öğrenilen Kelime</span>
           </div>
         </div>
-        <div class="strip-item">
-          <span class="strip-icon">📚</span>
+        
+        <div class="strip-item countdown-item" v-if="examDate">
+          <span class="strip-icon timer-icon">⏳</span>
           <div class="strip-text">
-            <span class="strip-val">{{ vocab.stats.sectionCount || 0 }}</span>
-            <span class="strip-lbl">Özel Kategori</span>
+            <div class="countdown-display">
+              <div class="cd-box"><span class="cd-num">{{ countdown.days }}</span><span class="cd-lbl">Gün</span></div>
+              <span class="cd-sep">:</span>
+              <div class="cd-box"><span class="cd-num">{{ countdown.hours.toString().padStart(2, '0') }}</span><span class="cd-lbl">Saat</span></div>
+              <span class="cd-sep">:</span>
+              <div class="cd-box"><span class="cd-num">{{ countdown.mins.toString().padStart(2, '0') }}</span><span class="cd-lbl">Dk</span></div>
+              <span class="cd-sep">:</span>
+              <div class="cd-box"><span class="cd-num">{{ countdown.secs.toString().padStart(2, '0') }}</span><span class="cd-lbl">Sn</span></div>
+            </div>
+            <span class="strip-lbl">{{ examLabels[userExamGoal] || 'Sınav' }} İçin Kalan Süre</span>
+          </div>
+        </div>
+        <div class="strip-item" v-else>
+          <span class="strip-icon timer-icon">⏳</span>
+          <div class="strip-text">
+            <span class="strip-val">Hazırlık Sürüyor</span>
+            <span class="strip-lbl">{{ examLabels[userExamGoal] || 'Akademik' }} Hedefi</span>
           </div>
         </div>
       </div>
@@ -298,94 +323,6 @@ async function removeSection(id) {
         </div>
       </div>
     </Teleport>
-
-    <!-- Ranks and XP Progression Modal -->
-    <Teleport to="body">
-      <div v-if="showRanksModal" class="modal-overlay" @click.self="showRanksModal = false">
-        <div class="modal ranks-modal glass-card">
-          <div class="modal-header-flex">
-            <div>
-              <h2 class="modal-title">🏆 {{ examLabels[userExamGoal] || 'Akademik' }} Ünvan Basamakları & XP Yolu</h2>
-              <p class="modal-desc">Seçtiğiniz hedefe uygun kelimelerde uzmanlaştıkça yeni ünvanların kilidini açın.</p>
-            </div>
-            <button class="close-icon-btn" @click="showRanksModal = false">✕</button>
-          </div>
-
-          <!-- Goal Switcher inside modal -->
-          <div class="goal-switcher">
-            <span>🎯 Aktif Hedefin: <strong>{{ examLabels[userExamGoal] || 'Genel Akademik' }}</strong> <small>(Değiştirmek için tıkla)</small></span>
-            <div class="goal-chips">
-              <button
-                v-for="(label, key) in examLabels"
-                :key="key"
-                class="goal-chip"
-                :class="{ active: userExamGoal === key }"
-                @click="changeExamGoal(key)"
-              >
-                {{ label }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Current Rank & Progress Card -->
-          <div class="current-rank-card" :style="{ borderColor: userRankInfo.current.border, background: userRankInfo.current.bg }">
-            <div class="rank-current-left">
-              <span class="rank-badge-lg" :style="{ color: userRankInfo.current.color, borderColor: userRankInfo.current.border }">
-                {{ userRankInfo.current.title }}
-              </span>
-              <p class="rank-current-desc">{{ userRankInfo.current.desc }}</p>
-            </div>
-            <div class="rank-current-right">
-              <div class="xp-stat-num">{{ vocab.stats?.xp || 0 }} <span>XP</span></div>
-              <div v-if="userRankInfo.next" class="xp-next-info">
-                Sonraki Ünvan: <strong>{{ userRankInfo.next.title }}</strong> ({{ userRankInfo.xpNeeded }} XP kaldı)
-              </div>
-              <div v-else class="xp-next-info">
-                👑 Zirve Ünvana Ulaştınız!
-              </div>
-              <div v-if="userRankInfo.next" class="progress-bar-wrap">
-                <div class="progress-bar-inner" :style="{ width: userRankInfo.progressPercent + '%' }"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Ranks Ladder -->
-          <div class="ranks-ladder">
-            <div
-              v-for="rank in currentRanksList"
-              :key="rank.title"
-              class="rank-ladder-item"
-              :class="{ 'rank-achieved': (vocab.stats?.xp || 0) >= rank.xp, 'rank-active-now': userRankInfo.current.title === rank.title }"
-            >
-              <div class="rank-item-left">
-                <span class="rank-status-icon">
-                  {{ (vocab.stats?.xp || 0) >= rank.xp ? '✅' : '🔒' }}
-                </span>
-                <div>
-                  <div class="rank-item-title" :style="{ color: rank.color }">{{ rank.title }}</div>
-                  <div class="rank-item-desc">{{ rank.desc }}</div>
-                </div>
-              </div>
-              <div class="rank-item-xp">{{ rank.xp }} XP</div>
-            </div>
-          </div>
-
-          <!-- How to Earn XP Tips -->
-          <div class="xp-tips-box">
-            <h4>💡 Nasıl XP Kazanılır?</h4>
-            <ul>
-              <li>⚡ <strong>Akıllı Quiz & Oyunlar:</strong> Tamamlanan her seans için +25 ile +50 XP</li>
-              <li>📖 <strong>Doğru Kelime Cevapları:</strong> Quizde bildiğiniz her doğru kelime için +5 XP</li>
-              <li>🔥 <strong>Günlük Seri (Streak):</strong> Çalışma serinizi koruduğunuz her gün ekstra bonus XP</li>
-            </ul>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn btn-primary" @click="showRanksModal = false">Anladım, Çalışmaya Devam 🚀</button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
   </div>
 </template>
 
@@ -429,6 +366,13 @@ async function removeSection(id) {
   font-size: 0.8125rem;
   font-weight: 700;
   color: #a855f7;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.clickable-badge:hover {
+  background: rgba(99, 102, 241, 0.25);
+  transform: translateY(-1px);
 }
 
 .header-actions {
@@ -1066,5 +1010,61 @@ async function removeSection(id) {
   color: var(--text-secondary);
   font-size: 0.85rem;
   line-height: 1.7;
+}
+.timer-icon {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.val-sub {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.countdown-display {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.15rem;
+}
+
+.cd-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15));
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  min-width: 46px;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="light"] .cd-box {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(168, 85, 247, 0.08));
+  border-color: rgba(139, 92, 246, 0.2);
+}
+
+.cd-num {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1;
+  text-shadow: 0 0 10px rgba(139, 92, 246, 0.3);
+}
+
+.cd-lbl {
+  font-size: 0.65rem;
+  color: #a855f7;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-top: 3px;
+  letter-spacing: 0.05em;
+}
+
+.cd-sep {
+  font-weight: 800;
+  color: var(--text-secondary);
 }
 </style>

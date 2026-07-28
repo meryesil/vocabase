@@ -95,13 +95,11 @@ async function unlearnWord(word) {
 
 function formatMasteryBadge(word) {
   if (!word) return ''
-  if (word.mastery_level >= 5 || section.value?.name?.includes('Öğrenilen')) {
-    return '🎓 Öğrenildi'
+  const level = word.mastery_level || 0
+  if (level >= 5 || section.value?.name?.includes('Öğrenilen')) {
+    return '🎓 Tamamlandı'
   }
-  if (word.mastery_level === 0) {
-    return '✨ Yeni'
-  }
-  return `⚡ Quiz: ${word.mastery_level}/5`
+  return `⭐ ${level}/5`
 }
 
 onMounted(async () => {
@@ -262,16 +260,16 @@ async function removeWord(id) {
             <div class="mini-actions-row">
               <button
                 v-if="word.mastery_level < 5 && !section?.name?.includes('Öğrenilen')"
-                class="mini-btn learn-pill"
-                title="Öğrenildi Olarak İşaretle (Öğrenilenler Defterine Gönder)"
+                class="mini-icon-btn learn-btn"
+                title="Öğrenildi İşaretle"
                 @click="markLearned(word)"
               >
-                ✓ Öğrenildi
+                ✓
               </button>
-              <button class="mini-btn move-pill" title="İstediğin Deftere Taşı" @click="openMoveModal(word)">
-                ↗ Taşı
+              <button class="mini-icon-btn move-btn" title="Taşı" @click="openMoveModal(word)">
+                ↗
               </button>
-              <button class="mini-btn del-pill" title="Sil" @click="removeWord(word.id)">✕</button>
+              <button class="mini-icon-btn del-btn" title="Sil" @click="removeWord(word.id)">✕</button>
             </div>
           </div>
         </div>
@@ -589,22 +587,53 @@ async function removeWord(id) {
   justify-content: flex-end;
 }
 
-.mini-btn {
-  background: rgba(255, 255, 255, 0.04);
+.mini-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
-  padding: 0.18rem 0.55rem;
-  font-size: 0.72rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
 }
 
-.mini-btn:hover {
-  transform: translateY(-1px);
+[data-theme="light"] .mini-icon-btn {
+  background: rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.mini-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  transform: translateY(-2px);
+}
+
+[data-theme="light"] .mini-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.learn-btn:hover {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #10b981 !important;
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+.move-btn:hover {
+  background: rgba(99, 102, 241, 0.15) !important;
+  color: #6366f1 !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+.del-btn:hover {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #ef4444 !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
 }
 
 .learn-pill {
