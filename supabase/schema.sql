@@ -1,0 +1,50 @@
+-- VocaBase PostgreSQL Şeması (Supabase SQL Editor için isteğe bağlı)
+-- Not: Uygulama ilk çalıştığında tabloları otomatik olarak da oluşturur.
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  display_name VARCHAR(255) NOT NULL,
+  exam_goal VARCHAR(255),
+  xp INTEGER DEFAULT 0,
+  streak_days INTEGER DEFAULT 0,
+  last_active_date VARCHAR(50),
+  daily_goal INTEGER DEFAULT 15,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sections (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(255) NOT NULL,
+  description TEXT DEFAULT '',
+  color VARCHAR(50) DEFAULT '#6366f1',
+  icon VARCHAR(50) DEFAULT '📚',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS words (
+  id SERIAL PRIMARY KEY,
+  section_id INTEGER NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  english VARCHAR(255) NOT NULL,
+  turkish VARCHAR(255) NOT NULL,
+  example TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  mastery_level INTEGER DEFAULT 0,
+  last_quizzed TIMESTAMPTZ,
+  word_type VARCHAR(50) DEFAULT 'Genel',
+  synonyms TEXT DEFAULT '',
+  antonyms TEXT DEFAULT '',
+  difficulty INTEGER DEFAULT 2,
+  is_favorite INTEGER DEFAULT 0,
+  correct_count INTEGER DEFAULT 0,
+  wrong_count INTEGER DEFAULT 0,
+  next_review_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_sections_user ON sections(user_id);
+CREATE INDEX IF NOT EXISTS idx_words_section ON words(section_id);
+CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id);

@@ -1,9 +1,14 @@
 import { Router } from 'express'
 import db from '../db.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { getOrCreateLearnedSection } from './words.js'
 
 const router = Router()
 router.use(authMiddleware)
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 async function updateUserGamification(userId, earnedXp = 10) {
   const { rows } = await db.query('SELECT xp, streak_days, last_active_date FROM users WHERE id = $1', [userId])
@@ -46,9 +51,9 @@ router.get('/stats', async (req, res) => {
     const { rows: statsRows } = await db.query(
       `SELECT
         COUNT(*)::int as total_words,
-        SUM(CASE WHEN mastery_level >= 3 THEN 1 ELSE 0 END)::int as learned,
-        SUM(CASE WHEN mastery_level IN (1, 2) THEN 1 ELSE 0 END)::int as learning,
-        SUM(CASE WHEN mastery_level = 0 THEN 1 ELSE 0 END)::int as new_words
+        COALESCE(SUM(CASE WHEN mastery_level >= 5 THEN 1 ELSE 0 END), 0)::int as learned,
+        COALESCE(SUM(CASE WHEN mastery_level BETWEEN 1 AND 4 THEN 1 ELSE 0 END), 0)::int as learning,
+        COALESCE(SUM(CASE WHEN mastery_level = 0 THEN 1 ELSE 0 END), 0)::int as new_words
        FROM words WHERE user_id = $1`,
       [req.userId]
     )
@@ -183,8 +188,11 @@ router.get('/session', async (req, res) => {
       const questions = words.map((word) => {
         let maskedExample = word.example || ''
         if (maskedExample) {
-          const regex = new RegExp(word.english.split('/')[0].trim(), 'gi')
-          maskedExample = maskedExample.replace(regex, '______')
+          const targetToken = word.english.split('/')[0].trim()
+          if (targetToken) {
+            const regex = new RegExp(escapeRegExp(targetToken), 'gi')
+            maskedExample = maskedExample.replace(regex, '______')
+          }
         }
 
         return {
@@ -227,7 +235,6 @@ router.post('/answer', async (req, res) => {
     }
 
     if (newCorrect >= 5 || newLevel >= 5) {
-      const { getOrCreateLearnedSection } = await import('./words.js')
       const learnedSecId = await getOrCreateLearnedSection(req.userId)
       await db.query('UPDATE words SET mastery_level = 5, section_id = $1, last_quizzed = $2 WHERE id = $3', [
         learnedSecId,

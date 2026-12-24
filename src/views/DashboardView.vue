@@ -37,38 +37,60 @@ async function changeExamGoal(newGoal) {
   }
 }
 
-const countdown = ref({ days: 0, hours: 0, mins: 0, secs: 0 })
+const nowMs = ref(Date.now())
 let countdownTimer = null
 
-const examDate = computed(() => {
+const examSchedules = {
+  yokdil: [
+    { label: '2027-YÖKDİL/1', date: '2027-02-28T10:15:00+03:00' },
+    { label: '2027-YÖKDİL/2', date: '2027-07-25T10:15:00+03:00' },
+  ],
+  yds: [
+    { label: '2027-YDS/1', date: '2027-03-28T10:15:00+03:00' },
+    { label: '2027-YDS/2', date: '2027-11-21T10:15:00+03:00' },
+  ],
+  kpss: [
+    { label: '2027-KPSS GY-GK', date: '2027-09-12T10:15:00+03:00' },
+  ],
+}
+
+const nextExam = computed(() => {
   const goal = userExamGoal.value.toLowerCase()
-  if (goal.includes('yokdil') || goal.includes('yökdil')) return new Date('2026-08-09T10:15:00')
-  if (goal.includes('yds')) return new Date('2026-11-22T10:15:00')
-  if (goal.includes('kpss')) return new Date('2026-09-06T10:15:00')
+  let list = null
+  if (goal.includes('yokdil') || goal.includes('yökdil')) list = examSchedules.yokdil
+  else if (goal.includes('yds')) list = examSchedules.yds
+  else if (goal.includes('kpss')) list = examSchedules.kpss
+  if (!list) return null
+
+  const current = nowMs.value
+  for (const item of list) {
+    const targetMs = new Date(item.date).getTime()
+    if (targetMs > current) {
+      return { label: item.label, targetMs }
+    }
+  }
   return null
 })
 
-function updateCountdown() {
-  if (!examDate.value) return
-  const now = new Date()
-  const diff = examDate.value - now
-  if (diff > 0) {
-    countdown.value.days = Math.floor(diff / (1000 * 60 * 60 * 24))
-    countdown.value.hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
-    countdown.value.mins = Math.floor((diff / 1000 / 60) % 60)
-    countdown.value.secs = Math.floor((diff / 1000) % 60)
+const countdown = computed(() => {
+  if (!nextExam.value) return { days: 0, hours: 0, mins: 0, secs: 0 }
+  const diff = Math.max(0, nextExam.value.targetMs - nowMs.value)
+  return {
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    mins: Math.floor((diff / 1000 / 60) % 60),
+    secs: Math.floor((diff / 1000) % 60),
   }
-}
+})
 
 onUnmounted(() => {
   if (countdownTimer) clearInterval(countdownTimer)
 })
 
 onMounted(async () => {
-  updateCountdown()
-  if (examDate.value) {
-    countdownTimer = setInterval(updateCountdown, 1000)
-  }
+  countdownTimer = setInterval(() => {
+    nowMs.value = Date.now()
+  }, 1000)
   await Promise.all([
     vocab.fetchSections(),
     vocab.fetchStats(),
@@ -137,7 +159,7 @@ async function removeSection(id) {
           </div>
         </div>
         
-        <div class="strip-item countdown-item" style="justify-content: center;" v-if="examDate">
+        <div class="strip-item countdown-item" style="justify-content: center;" v-if="nextExam">
           <span class="strip-icon timer-icon">⏳</span>
           <div class="strip-text">
             <div class="countdown-display">
@@ -149,7 +171,7 @@ async function removeSection(id) {
               <span class="cd-sep">:</span>
               <div class="cd-box"><span class="cd-num">{{ countdown.secs.toString().padStart(2, '0') }}</span><span class="cd-lbl">Sn</span></div>
             </div>
-            <span class="strip-lbl">{{ examLabels[userExamGoal] || 'Sınav' }} İçin Kalan Süre</span>
+            <span class="strip-lbl">{{ nextExam.label }} İçin Kalan Süre</span>
           </div>
         </div>
         <div class="strip-item" style="justify-content: center;" v-else>

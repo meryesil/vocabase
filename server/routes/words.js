@@ -268,10 +268,18 @@ router.post('/:id/unlearn', async (req, res) => {
     if (!word) return res.status(404).json({ error: 'Kelime bulunamadı' })
 
     const learnedSecId = await getOrCreateLearnedSection(req.userId)
-    let newSectionId = targetSectionId || word.section_id
-    if (!newSectionId || newSectionId === word.section_id || newSectionId === learnedSecId) {
+    let newSectionId = null
+    if (targetSectionId && Number(targetSectionId) !== Number(learnedSecId)) {
+      const validTarget = await verifySection(req.userId, targetSectionId)
+      if (validTarget) newSectionId = validTarget.id
+    }
+    if (!newSectionId || Number(newSectionId) === Number(word.section_id) || Number(newSectionId) === Number(learnedSecId)) {
       const { rows: altSecs } = await db.query('SELECT id FROM sections WHERE user_id = $1 AND id != $2 ORDER BY created_at ASC LIMIT 1', [req.userId, learnedSecId])
-      if (altSecs.length > 0) newSectionId = altSecs[0].id
+      if (altSecs.length > 0) {
+        newSectionId = altSecs[0].id
+      } else {
+        newSectionId = word.section_id
+      }
     }
 
     const { rows: updated } = await db.query(
@@ -305,7 +313,7 @@ router.patch('/:id/move', async (req, res) => {
     let newMasteryLevel = word.mastery_level
     let newCorrectCount = word.correct_count || 0
 
-    if (!isTargetLearned && (Number(word.section_id) === Number(learnedSecId) || word.mastery_level >= 5 || word.section_name?.includes('Öğrenilen'))) {
+    if (!isTargetLearned && (Number(word.section_id) === Number(learnedSecId) || word.mastery_level >= 5)) {
       newMasteryLevel = 1
       newCorrectCount = 0
     }

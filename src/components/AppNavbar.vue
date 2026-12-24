@@ -36,7 +36,7 @@ function setTheme(newTheme) {
 
 onMounted(async () => {
   document.documentElement.setAttribute('data-theme', theme.value)
-  if (auth.isAuthenticated && !vocab.stats) {
+  if (auth.isLoggedIn && !vocab.stats) {
     await vocab.fetchStats()
   }
 })
