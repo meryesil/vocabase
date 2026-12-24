@@ -1,11 +1,11 @@
 # VocaBase
 
-Akademik İngilizce kelime defteri ve quiz platformu. YÖKDİL, YDS, TOEFL, IELTS ve KPSS gibi sınavlara hazırlık için kişisel kelime yönetimi.
+Akademik İngilizce kelime defteri ve quiz platformu. YÖKDİL ve YDS sınavlarına hazırlık için kişisel kelime yönetimi.
 
 ## Özellikler
 
 - Kullanıcı kaydı ve girişi (JWT + bcrypt)
-- Sınav hedefi seçimi ve 2027 ÖSYM geri sayım sayacı
+- YÖKDİL ve YDS sınav hedefi seçimi ve en yakın ÖSYM sınavına geri sayım sayacı
 - Özel bölümler oluşturma ve hazır akademik kelime/bağlaç paketleri
 - Kelime kaydetme (İngilizce, Türkçe, örnek cümle, eş/zıt anlamlılar, notlar)
 - Çoklu quiz modları (Çoktan Seçmeli, Flashcard, Eşleştirme, Yazım)

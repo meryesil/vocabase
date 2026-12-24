@@ -1,6 +1,8 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/api/client.js'
+import { useVocabularyStore } from '@/stores/vocabulary.js'
+import { normalizeExamGoal } from '@/utils/examSchedule.js'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
@@ -8,17 +10,33 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false)
   const error = ref(null)
 
+  let fetchMePromise = null
+
   const isLoggedIn = computed(() => !!token.value && !!user.value)
-  const needsOnboarding = computed(() => isLoggedIn.value && !user.value?.exam_goal)
+  const needsOnboarding = computed(() => isLoggedIn.value && !normalizeExamGoal(user.value?.exam_goal))
+
+  function clearError() {
+    error.value = null
+  }
 
   async function fetchMe() {
-    if (!token.value) return
-    try {
-      const { user: me } = await api('/auth/me')
-      user.value = me
-    } catch {
-      logout()
-    }
+    if (!token.value) return null
+    if (fetchMePromise) return fetchMePromise
+
+    fetchMePromise = api('/auth/me')
+      .then(({ user: me }) => {
+        user.value = me
+        return me
+      })
+      .catch(() => {
+        logout()
+        return null
+      })
+      .finally(() => {
+        fetchMePromise = null
+      })
+
+    return fetchMePromise
   }
 
   async function register(email, password, displayName) {
@@ -27,7 +45,11 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const data = await api('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password, displayName }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          displayName: displayName.trim(),
+        }),
       })
       token.value = data.token
       user.value = data.user
@@ -47,7 +69,10 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const data = await api('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
       })
       token.value = data.token
       user.value = data.user
@@ -72,11 +97,10 @@ export const useAuthStore = defineStore('auth', () => {
   function logout() {
     token.value = null
     user.value = null
+    error.value = null
     localStorage.removeItem('vocabase_token')
-  }
-
-  if (token.value) {
-    fetchMe()
+    const vocab = useVocabularyStore()
+    vocab.reset()
   }
 
   return {
@@ -86,6 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
     error,
     isLoggedIn,
     needsOnboarding,
+    clearError,
     register,
     login,
     logout,

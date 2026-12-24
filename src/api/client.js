@@ -1,15 +1,14 @@
 function getApiBase() {
   const envUrl = import.meta.env.VITE_API_URL
 
-  // Eğer tarayıcı ortamındaysak
   if (typeof window !== 'undefined') {
-    // Eğer port 5173 (Vite local dev sunucusu) üzerinden çalışıyorsak (hosts ile domain girilmiş olsa bile)
-    // Vite proxy'sini veya localhost:3001 backend adresini kullanmalıyız
-    if (window.location.port === '5173' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    if (
+      window.location.port === '5173' ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1'
+    ) {
       return envUrl || '/api'
     }
-
-    // Gerçek canlı sunucuda (Nginx/Express projesinde 80/443 vb. portlarda) ise daima relative /api kullanılır
     return '/api'
   }
 
@@ -37,16 +36,22 @@ export async function api(endpoint, options = {}) {
       headers,
     })
   } catch (err) {
-    throw new Error('Sunucuya bağlantı kurulamadı veya ağ hatası oluştu. Lütfen internet bağlantınızı ve sunucunuzun (Backend API) aktif olduğunu kontrol edin.')
+    throw new Error(
+      'Sunucuya bağlantı kurulamadı. Lütfen internet bağlantınızı kontrol edip tekrar deneyin.',
+      { cause: err }
+    )
   }
 
   const data = await res.json().catch(() => ({}))
 
   if (!res.ok) {
+    if (res.status === 401 && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/register')) {
+      localStorage.removeItem('vocabase_token')
+    }
     if (res.status === 504 || res.status === 502 || res.status === 500) {
       throw new Error(
         data.error ||
-          'Sunucuda geçici bir problem oluştu (Hata kodu: ' + res.status + '). Lütfen birkaç dakika sonra tekrar deneyin.'
+          `Sunucuda geçici bir problem oluştu (Hata kodu: ${res.status}). Lütfen kısa bir süre sonra tekrar deneyin.`
       )
     }
     throw new Error(data.error || `İşlem gerçekleştirilemedi (Hata kodu: ${res.status}). Lütfen tekrar deneyin.`)

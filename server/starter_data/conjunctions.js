@@ -2,7 +2,7 @@ export const conjunctionsPack = {
   id: 'conjunctions',
   name: 'YÖKDİL & YDS Akademik Bağlaçlar Hazinesi',
   description: 'Sınavlarda en çok sorulan zıtlık, neden-sonuç, koşul, amaç, zaman ve ekleme bağlaçları (60 Kelime)',
-  icon: '🔗',
+  icon: 'link',
   color: '#8b5cf6',
   words: [
     {

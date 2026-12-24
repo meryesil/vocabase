@@ -1,7 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.js'
+import AppIcon from '@/components/AppIcon.vue'
+import AuthShowcase from '@/components/AuthShowcase.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -9,9 +11,29 @@ const auth = useAuthStore()
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
+const theme = ref(localStorage.getItem('theme') || 'dark')
+
+function toggleTheme() {
+  const next = theme.value === 'dark' ? 'light' : 'dark'
+  theme.value = next
+  localStorage.setItem('theme', next)
+  document.documentElement.setAttribute('data-theme', next)
+}
+
+onMounted(() => {
+  auth.clearError()
+  document.documentElement.setAttribute('data-theme', theme.value)
+})
 
 async function handleLogin() {
-  const ok = await auth.login(email.value, password.value)
+  auth.clearError()
+  const trimmedEmail = email.value.trim()
+  if (!trimmedEmail || !password.value) {
+    auth.error = 'Lütfen e-posta adresinizi ve şifrenizi girin.'
+    return
+  }
+
+  const ok = await auth.login(trimmedEmail, password.value)
   if (ok) {
     router.push(auth.needsOnboarding ? '/onboarding' : '/dashboard')
   }
@@ -19,157 +41,204 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div class="page auth-page">
-    <div class="container auth-container">
-      <div class="auth-card glass-card">
+  <div class="page auth-split">
+    <section class="auth-form-pane">
+      <div class="pane-top">
         <RouterLink to="/" class="auth-logo">
-          <div class="logo-icon custom-logo">
+          <div class="custom-logo">
             <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="36" height="36" rx="10" fill="url(#vb-pro-bg-log)"/>
-              <path d="M9.5 11.5 C9.5 10.67 10.17 10 11 10 H15.2 C15.7 10 16.18 10.25 16.48 10.68 L18 12.8 L19.52 10.68 C19.82 10.25 20.3 10 20.8 10 H25 C25.83 10 26.5 10.67 26.5 11.5 C26.5 11.95 26.3 12.38 25.95 12.68 L19.45 25.18 C18.88 26.28 17.12 26.28 16.55 25.18 L10.05 12.68 C9.7 12.38 9.5 11.95 9.5 11.5 Z" fill="url(#vb-v-grad-log)"/>
-              <path d="M18 14.5 L22.2 11.8 L18 20 L13.8 11.8 L18 14.5 Z" fill="#FFFFFF" fill-opacity="0.92"/>
-              <path d="M18 7 L20.8 10 L18 13 L15.2 10 L18 7 Z" fill="url(#vb-diamond-grad-log)"/>
-              <defs>
-                <linearGradient id="vb-pro-bg-log" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#0F172A"/>
-                  <stop offset="0.5" stop-color="#1E1E2E"/>
-                  <stop offset="1" stop-color="#311042"/>
-                </linearGradient>
-                <linearGradient id="vb-v-grad-log" x1="9" y1="10" x2="27" y2="26" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#818CF8"/>
-                  <stop offset="0.6" stop-color="#C084FC"/>
-                  <stop offset="1" stop-color="#E879F9"/>
-                </linearGradient>
-                <linearGradient id="vb-diamond-grad-log" x1="15" y1="7" x2="21" y2="13" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#38BDF8"/>
-                  <stop offset="1" stop-color="#818CF8"/>
-                </linearGradient>
-              </defs>
+              <rect width="36" height="36" rx="8" fill="#1E293B" />
+              <path
+                d="M10 11.5 L18 26 L26 11.5"
+                stroke="#3B82F6"
+                stroke-width="3.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M14.5 11.5 L18 18 L21.5 11.5"
+                stroke="#F8FAFC"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
             </svg>
           </div>
           <span class="logo-text">VocaBase</span>
         </RouterLink>
 
-        <h1>Tekrar hoş geldin</h1>
-        <p class="auth-sub">Hesabına giriş yap ve çalışmaya devam et.</p>
+        <button
+          type="button"
+          class="theme-icon-btn"
+          @click="toggleTheme"
+          :title="theme === 'dark' ? 'Açık tema' : 'Koyu tema'"
+          :aria-label="theme === 'dark' ? 'Açık tema' : 'Koyu tema'"
+        >
+          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="16" />
+        </button>
+      </div>
 
-        <form @submit.prevent="handleLogin" class="auth-form">
-          <div class="form-group">
-            <label for="email">E-posta</label>
-            <input
-              id="email"
-              v-model="email"
-              type="email"
-              class="form-input"
-              placeholder="ornek@email.com"
-              required
-            />
+      <div class="auth-form-wrap">
+        <div class="auth-form-inner">
+          <div class="auth-head">
+            <h1>Giriş Yap</h1>
+            <p class="auth-sub">Kelime defterinize ve çalışma panelinize erişin.</p>
           </div>
 
-          <div class="form-group">
-            <label for="password">Şifre</label>
-            <div class="password-input-wrapper">
+          <form @submit.prevent="handleLogin" class="auth-form" novalidate>
+            <div class="form-group">
+              <label for="email">E-posta Adresi</label>
               <input
-                id="password"
-                v-model="password"
-                :type="showPassword ? 'text' : 'password'"
-                class="form-input password-input"
-                placeholder="••••••••"
+                id="email"
+                v-model="email"
+                type="email"
+                class="form-input"
+                placeholder="ornek@email.com"
+                autocomplete="email"
                 required
               />
-              <button
-                type="button"
-                class="password-toggle-btn"
-                @click="showPassword = !showPassword"
-                :title="showPassword ? 'Şifreyi Gizle' : 'Şifreyi Göster'"
-              >
-                {{ showPassword ? '🙈' : '👁️' }}
-              </button>
             </div>
-            <span class="password-hint">💡 Şifreniz en az 6 karakterden oluşmalıdır.</span>
-          </div>
 
-          <p v-if="auth.error" class="error-msg">{{ auth.error }}</p>
+            <div class="form-group">
+              <label for="password">Şifre</label>
+              <div class="password-input-wrapper">
+                <input
+                  id="password"
+                  v-model="password"
+                  :type="showPassword ? 'text' : 'password'"
+                  class="form-input password-input"
+                  placeholder="Şifrenizi girin"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  @click="showPassword = !showPassword"
+                  :aria-label="showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'"
+                  :title="showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'"
+                >
+                  <AppIcon :name="showPassword ? 'eye-off' : 'eye'" :size="18" />
+                </button>
+              </div>
+            </div>
 
-          <button type="submit" class="btn btn-primary btn-full" :disabled="auth.loading">
-            {{ auth.loading ? 'Giriş yapılıyor...' : 'Giriş Yap' }}
-          </button>
-        </form>
+            <p v-if="auth.error" class="error-msg" role="alert">{{ auth.error }}</p>
 
-        <p class="auth-footer">
-          Hesabın yok mu?
-          <RouterLink to="/register">Kayıt ol</RouterLink>
-        </p>
+            <button type="submit" class="btn btn-primary btn-lg btn-full" :disabled="auth.loading">
+              {{ auth.loading ? 'Giriş yapılıyor...' : 'Giriş Yap' }}
+            </button>
+          </form>
+
+          <p class="auth-footer">
+            Henüz hesabınız yok mu?
+            <RouterLink to="/register">Kayıt olun</RouterLink>
+          </p>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <AuthShowcase mode="login" />
   </div>
 </template>
 
 <style scoped>
-.auth-page {
+.auth-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.auth-form-pane {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem 2.5rem 2.5rem;
+  background: var(--bg-elevated);
+}
+
+.pane-top {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: 2rem 0;
-}
-
-.auth-container {
-  width: 100%;
-  max-width: 420px;
-}
-
-.auth-card {
-  padding: 2.5rem;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .auth-logo {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.6rem;
   color: var(--text-primary);
   text-decoration: none;
-  font-weight: 700;
-  margin-bottom: 2rem;
 }
 
 .custom-logo {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 18px var(--accent-glow);
-  border-radius: 11px;
 }
 
 .custom-logo svg {
-  width: 38px;
-  height: 38px;
+  width: 100%;
+  height: 100%;
 }
 
 .logo-text {
   font-weight: 800;
-  font-size: 1.2rem;
-  display: flex;
-  align-items: center;
+  font-size: 1.15rem;
+  letter-spacing: -0.025em;
 }
 
-.auth-card h1 {
-  font-size: 1.75rem;
+.theme-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-icon-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.auth-form-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.auth-form-inner {
+  width: 100%;
+  max-width: 380px;
+}
+
+.auth-head {
+  margin-bottom: 1.75rem;
+}
+
+.auth-head h1 {
+  font-size: 1.7rem;
   font-weight: 800;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.35rem;
 }
 
 .auth-sub {
   color: var(--text-secondary);
-  margin-bottom: 2rem;
+  font-size: 0.925rem;
 }
 
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.15rem;
 }
 
 .password-input-wrapper {
@@ -185,38 +254,45 @@ async function handleLogin() {
 
 .password-toggle-btn {
   position: absolute;
-  right: 0.75rem;
+  right: 0.6rem;
   background: transparent;
   border: none;
-  font-size: 1.15rem;
-  color: var(--text-secondary);
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 0.25rem;
-  transition: transform 0.2s;
+  padding: 0.35rem;
+  border-radius: 6px;
 }
 
 .password-toggle-btn:hover {
-  transform: scale(1.15);
-}
-
-.password-hint {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  margin-top: 0.2rem;
+  color: var(--text-primary);
+  background: var(--accent-soft);
 }
 
 .btn-full {
   width: 100%;
-  margin-top: 0.5rem;
+  margin-top: 0.35rem;
 }
 
 .auth-footer {
-  text-align: center;
-  margin-top: 1.5rem;
-  font-size: 0.9375rem;
+  margin-top: 1.6rem;
+  font-size: 0.8875rem;
   color: var(--text-secondary);
+}
+
+.auth-footer a {
+  font-weight: 600;
+}
+
+@media (max-width: 960px) {
+  .auth-split {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-form-pane {
+    padding: 1.25rem 1.25rem 2rem;
+  }
 }
 </style>

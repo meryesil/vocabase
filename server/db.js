@@ -73,7 +73,7 @@ const poolConfig = connectionString
       connectionTimeoutMillis: 10000,
     }
   : {
-      user: process.env.DB_USER || process.env.POSTGRES_USER || 'yeryesil_admin',
+      user: process.env.DB_USER || process.env.POSTGRES_USER || 'postgres',
       password: process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD || '',
       host: process.env.DB_HOST || process.env.POSTGRES_HOST || 'localhost',
       port: parseInt(process.env.DB_PORT || '5432', 10),
@@ -97,6 +97,13 @@ const schemaStatements = [
     password_hash VARCHAR(255) NOT NULL,
     display_name VARCHAR(255) NOT NULL,
     exam_goal VARCHAR(255),
+    exam_field VARCHAR(50),
+    target_score NUMERIC(5,2),
+    has_taken_exam BOOLEAN DEFAULT FALSE,
+    prev_exam_type VARCHAR(20),
+    prev_exam_score NUMERIC(5,2),
+    prev_exam_correct SMALLINT,
+    prev_exam_wrong SMALLINT,
     xp INTEGER DEFAULT 0,
     streak_days INTEGER DEFAULT 0,
     last_active_date VARCHAR(50),
@@ -109,7 +116,7 @@ const schemaStatements = [
     name VARCHAR(255) NOT NULL,
     description TEXT DEFAULT '',
     color VARCHAR(50) DEFAULT '#6366f1',
-    icon VARCHAR(50) DEFAULT '📚',
+    icon VARCHAR(50) DEFAULT 'book',
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
   )`,
   `CREATE TABLE IF NOT EXISTS words (
@@ -138,6 +145,13 @@ const schemaStatements = [
 ]
 
 const migrations = [
+  ['users', 'exam_field', 'VARCHAR(50)'],
+  ['users', 'target_score', 'NUMERIC(5,2)'],
+  ['users', 'has_taken_exam', 'BOOLEAN DEFAULT FALSE'],
+  ['users', 'prev_exam_type', 'VARCHAR(20)'],
+  ['users', 'prev_exam_score', 'NUMERIC(5,2)'],
+  ['users', 'prev_exam_correct', 'SMALLINT'],
+  ['users', 'prev_exam_wrong', 'SMALLINT'],
   ['users', 'xp', 'INTEGER DEFAULT 0'],
   ['users', 'streak_days', 'INTEGER DEFAULT 0'],
   ['users', 'last_active_date', 'VARCHAR(50)'],
@@ -166,7 +180,7 @@ export async function initDb() {
         // Kolon zaten mevcutsa yok say
       }
     }
-    console.log('✅ PostgreSQL veritabanı ve tabloları başarıyla hazırlandı!')
+    console.log('PostgreSQL veritabanı ve tabloları hazırlandı.')
   } finally {
     client.release()
   }

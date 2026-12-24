@@ -30,7 +30,7 @@ export const useVocabularyStore = defineStore('vocabulary', () => {
     try {
       const { section } = await api('/sections/import-pack', {
         method: 'POST',
-        body: JSON.stringify({ packId })
+        body: JSON.stringify({ packId }),
       })
       sections.value.unshift(section)
       await fetchStats()
@@ -51,7 +51,10 @@ export const useVocabularyStore = defineStore('vocabulary', () => {
 
   async function deleteSection(id) {
     await api(`/sections/${id}`, { method: 'DELETE' })
-    sections.value = sections.value.filter((s) => s.id !== id)
+    sections.value = sections.value.filter((s) => Number(s.id) !== Number(id))
+    words.value = words.value.filter((w) => Number(w.section_id) !== Number(id))
+    allWords.value = allWords.value.filter((w) => Number(w.section_id) !== Number(id))
+    await fetchStats()
   }
 
   async function fetchWords(sectionId) {
@@ -80,87 +83,98 @@ export const useVocabularyStore = defineStore('vocabulary', () => {
       body: JSON.stringify(payload),
     })
     words.value.unshift(word)
-    const section = sections.value.find((s) => s.id === payload.sectionId)
+    const section = sections.value.find((s) => Number(s.id) === Number(payload.sectionId))
     if (section) section.word_count = (section.word_count || 0) + 1
+    await Promise.all([fetchAllWords(), fetchStats()])
     return word
   }
 
   async function updateWord(id, payload) {
     const { word } = await api(`/words/${id}`, {
       method: 'PATCH',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     })
-    const idx = words.value.findIndex((w) => w.id === id)
-    if (idx !== -1) words.value[idx] = word
+    const idx = words.value.findIndex((w) => Number(w.id) === Number(id))
+    if (idx !== -1) words.value[idx] = { ...words.value[idx], ...word }
+    const allIdx = allWords.value.findIndex((w) => Number(w.id) === Number(id))
+    if (allIdx !== -1) allWords.value[allIdx] = { ...allWords.value[allIdx], ...word }
     return word
   }
 
   async function toggleFavorite(id) {
     const res = await api(`/words/${id}/favorite`, { method: 'PATCH' })
-    const w = words.value.find((item) => item.id === id)
+    const w = words.value.find((item) => Number(item.id) === Number(id))
     if (w) w.is_favorite = res.is_favorite
+    const aw = allWords.value.find((item) => Number(item.id) === Number(id))
+    if (aw) aw.is_favorite = res.is_favorite
     return res.is_favorite
   }
 
   async function batchImport(sectionId, wordsList) {
     const res = await api('/words/batch-import', {
       method: 'POST',
-      body: JSON.stringify({ sectionId, words: wordsList })
+      body: JSON.stringify({ sectionId, words: wordsList }),
     })
-    const section = sections.value.find((s) => s.id === sectionId)
-    if (section) section.word_count = (section.word_count || 0) + res.added
-    if (words.value.length && words.value[0]?.section_id === sectionId) {
+    await Promise.all([fetchSections(), fetchAllWords(), fetchStats()])
+    if (words.value.length && Number(words.value[0]?.section_id) === Number(sectionId)) {
       await fetchWords(sectionId)
     }
-    return res.added
+    return res
   }
 
   async function deleteWord(id) {
-    const word = words.value.find((w) => w.id === id)
+    const word =
+      words.value.find((w) => Number(w.id) === Number(id)) ||
+      allWords.value.find((w) => Number(w.id) === Number(id))
     await api(`/words/${id}`, { method: 'DELETE' })
-    words.value = words.value.filter((w) => w.id !== id)
+    words.value = words.value.filter((w) => Number(w.id) !== Number(id))
+    allWords.value = allWords.value.filter((w) => Number(w.id) !== Number(id))
     if (word) {
-      const section = sections.value.find((s) => s.id === word.section_id)
+      const section = sections.value.find((s) => Number(s.id) === Number(word.section_id))
       if (section) section.word_count = Math.max(0, (section.word_count || 1) - 1)
     }
+    await fetchStats()
   }
 
   async function markAsLearned(id) {
     const res = await api(`/words/${id}/learn`, { method: 'POST' })
-    await fetchSections()
-    await fetchAllWords()
-    await fetchStats()
+    words.value = words.value.filter((w) => Number(w.id) !== Number(id))
+    await Promise.all([fetchSections(), fetchAllWords(), fetchStats()])
     return res
   }
 
   async function markAsUnlearned(id, targetSectionId) {
     const res = await api(`/words/${id}/unlearn`, {
       method: 'POST',
-      body: JSON.stringify({ targetSectionId })
+      body: JSON.stringify({ targetSectionId }),
     })
-    await fetchSections()
-    await fetchAllWords()
-    await fetchStats()
+    words.value = words.value.filter((w) => Number(w.id) !== Number(id))
+    await Promise.all([fetchSections(), fetchAllWords(), fetchStats()])
     return res
   }
 
   async function moveWord(id, targetSectionId) {
     const res = await api(`/words/${id}/move`, {
       method: 'PATCH',
-      body: JSON.stringify({ targetSectionId })
+      body: JSON.stringify({ targetSectionId }),
     })
-    const idx = words.value.findIndex((w) => w.id === id)
-    if (idx !== -1) {
-      words.value.splice(idx, 1)
-    }
-    await fetchSections()
-    await fetchAllWords()
+    words.value = words.value.filter((w) => Number(w.id) !== Number(id))
+    await Promise.all([fetchSections(), fetchAllWords(), fetchStats()])
     return res
   }
 
   async function fetchStats() {
     const data = await api('/quiz/stats')
     stats.value = data.stats
+  }
+
+  function reset() {
+    sections.value = []
+    words.value = []
+    allWords.value = []
+    starterPacks.value = []
+    stats.value = null
+    loading.value = false
   }
 
   return {
@@ -186,5 +200,6 @@ export const useVocabularyStore = defineStore('vocabulary', () => {
     markAsUnlearned,
     moveWord,
     fetchStats,
+    reset,
   }
 })

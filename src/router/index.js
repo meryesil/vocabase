@@ -37,6 +37,10 @@ const router = createRouter({
       component: () => import('@/views/QuizView.vue'),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/',
+    },
   ],
 })
 

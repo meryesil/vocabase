@@ -1,25 +1,24 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
-import confetti from 'canvas-confetti'
 import { api } from '@/api/client.js'
-import { useAuthStore } from '@/stores/auth.js'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
 import AppNavbar from '@/components/AppNavbar.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import { cleanSectionName } from '@/utils/sectionIcons.js'
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 const vocab = useVocabularyStore()
 
-// Game / Study state
 const activeMode = ref('menu') // 'menu', 'multiple_choice', 'flashcard', 'match', 'spelling', 'result'
+const lastPlayedMode = ref('multiple_choice')
 const selectedSectionId = ref(route.query.section || '')
+const focusMode = ref('adaptive') // 'adaptive' | 'mistakes'
 const questionLimit = ref(10)
 const loading = ref(false)
 const errorMsg = ref('')
 
-// Session data
 const questions = ref([])
 const currentIndex = ref(0)
 const selectedAnswer = ref(null)
@@ -28,29 +27,76 @@ const isCorrect = ref(false)
 const score = ref(0)
 const totalAnswered = ref(0)
 const earnedXpTotal = ref(0)
-const showResult = ref(false)
+const sessionMistakes = ref([])
 
-// Flashcard mode specific state
 const isCardFlipped = ref(false)
 
-// Match mode specific state
 const matchPairs = ref([])
 const enOptions = ref([])
 const trOptions = ref([])
 const selectedEn = ref(null)
 const selectedTr = ref(null)
 const matchedIds = ref(new Set())
+const matchPenalizedIds = ref(new Set())
 const matchError = ref(false)
+const matchWrongAttempts = ref(0)
 
-// Spelling mode specific state
 const spellingInput = ref('')
+const showSpellingHint = ref(false)
 const questionHistory = ref({})
 
 const currentQuestion = computed(() => questions.value[currentIndex.value] || null)
+const accuracyPercent = computed(() => Math.round((score.value / (totalAnswered.value || 1)) * 100))
+const weakWordsCount = computed(() => vocab.stats?.weakWords || 0)
+
+const maskedSentenceParts = computed(() => {
+  const masked = currentQuestion.value?.exampleMasked || ''
+  if (!masked || !masked.includes('______')) return null
+  const idx = masked.indexOf('______')
+  return {
+    before: masked.slice(0, idx),
+    after: masked.slice(idx + 6),
+  }
+})
+
+const spellingHintPattern = computed(() => {
+  const target = (currentQuestion.value?.correctAnswer || '').trim()
+  if (!target) return ''
+  return target
+    .split(' ')
+    .map((token) => {
+      if (token.length <= 2) return token[0] + '_'.repeat(Math.max(0, token.length - 1))
+      return `${token[0]} ${'_ '.repeat(token.length - 2)}${token[token.length - 1]}`
+    })
+    .join('   ')
+})
+
+const spellingLetterCount = computed(() => {
+  const target = (currentQuestion.value?.correctAnswer || '').trim()
+  return target.replace(/\s+/g, '').length
+})
+
+const difficultyLabels = {
+  1: 'Temel',
+  2: 'Orta Akademik',
+  3: 'İleri YÖKDİL / YDS',
+}
+
+function recordSessionMistake(item) {
+  if (!item || !item.id) return
+  if (sessionMistakes.value.some((m) => Number(m.id) === Number(item.id))) return
+  sessionMistakes.value.push({
+    id: item.id,
+    english: item.fullEnglish || item.english || '',
+    turkish: item.turkish || item.correctAnswer || '',
+  })
+}
 
 onBeforeRouteLeave((to, from, next) => {
   if (activeMode.value !== 'menu' && activeMode.value !== 'result' && totalAnswered.value > 0) {
-    const confirmLeave = window.confirm('⚠️ Seans henüz bitmedi! Çıkarsanız bu seansta elde ettiğiniz ilerlemeyi kaybedeceksiniz. Çıkmak istediğinize emin misiniz?')
+    const confirmLeave = window.confirm(
+      'Çalışma oturumu henüz tamamlanmadı. Çıkarsanız mevcut oturum ilerlemeniz kaybolacaktır. Devam etmek istiyor musunuz?'
+    )
     if (confirmLeave) {
       earnedXpTotal.value = 0
       next()
@@ -72,9 +118,8 @@ function handleBeforeUnload(e) {
 
 onMounted(async () => {
   window.addEventListener('beforeunload', handleBeforeUnload)
-  await vocab.fetchSections()
+  await Promise.all([vocab.fetchSections(), vocab.fetchStats()])
   if (route.query.mode) {
-    activeMode.value = route.query.mode
     await startQuiz(route.query.mode)
   }
 })
@@ -83,27 +128,37 @@ onUnmounted(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 
-async function startQuiz(mode) {
+async function startQuiz(mode, overrideWordIds = null) {
   loading.value = true
   errorMsg.value = ''
   activeMode.value = mode
+  lastPlayedMode.value = mode
   currentIndex.value = 0
   score.value = 0
   totalAnswered.value = 0
   earnedXpTotal.value = 0
-  showResult.value = false
+  sessionMistakes.value = []
   isAnswered.value = false
   selectedAnswer.value = null
   isCorrect.value = false
   isCardFlipped.value = false
   spellingInput.value = ''
+  showSpellingHint.value = false
   matchedIds.value = new Set()
+  matchPenalizedIds.value = new Set()
+  matchWrongAttempts.value = 0
   questionHistory.value = {}
 
   try {
     const params = new URLSearchParams()
-    if (selectedSectionId.value) params.append('sectionId', selectedSectionId.value)
-    params.append('limit', questionLimit.value)
+    if (Array.isArray(overrideWordIds) && overrideWordIds.length > 0) {
+      params.append('wordIds', overrideWordIds.join(','))
+      params.append('limit', String(overrideWordIds.length))
+    } else {
+      if (selectedSectionId.value) params.append('sectionId', selectedSectionId.value)
+      params.append('limit', String(questionLimit.value))
+      params.append('focus', focusMode.value)
+    }
     params.append('mode', mode)
 
     const data = await api(`/quiz/session?${params.toString()}`)
@@ -115,14 +170,20 @@ async function startQuiz(mode) {
       questions.value = data.questions || []
     }
   } catch (e) {
-    errorMsg.value = e.message || 'Quiz verileri yüklenirken bir sorun oluştu.'
+    errorMsg.value = e.message || 'Oturum verileri yüklenirken bir sorun oluştu.'
     activeMode.value = 'menu'
   } finally {
     loading.value = false
   }
 }
 
-// Helper: Save and Restore Question State to prevent XP farming
+function retrySessionMistakes() {
+  const ids = sessionMistakes.value.map((m) => m.id)
+  if (ids.length === 0) return
+  const targetMode = lastPlayedMode.value === 'match' && ids.length < 2 ? 'multiple_choice' : lastPlayedMode.value
+  startQuiz(targetMode, ids)
+}
+
 function saveCurrentQuestionState() {
   if (currentIndex.value < 0) return
   questionHistory.value[currentIndex.value] = {
@@ -130,7 +191,8 @@ function saveCurrentQuestionState() {
     selectedAnswer: selectedAnswer.value,
     isCorrect: isCorrect.value,
     isCardFlipped: isCardFlipped.value,
-    spellingInput: spellingInput.value
+    spellingInput: spellingInput.value,
+    showSpellingHint: showSpellingHint.value,
   }
 }
 
@@ -142,16 +204,17 @@ function restoreQuestionState(index) {
     isCorrect.value = saved.isCorrect
     isCardFlipped.value = saved.isCardFlipped
     spellingInput.value = saved.spellingInput || ''
+    showSpellingHint.value = !!saved.showSpellingHint
   } else {
     isAnswered.value = false
     selectedAnswer.value = null
     isCorrect.value = false
     isCardFlipped.value = false
     spellingInput.value = ''
+    showSpellingHint.value = false
   }
 }
 
-// Mode 1: Multiple Choice Logic
 async function handleMcAnswer(option) {
   if (isAnswered.value || !currentQuestion.value) return
   selectedAnswer.value = option
@@ -160,20 +223,25 @@ async function handleMcAnswer(option) {
 
   if (isCorrect.value) {
     score.value++
-    fireMiniConfetti()
+  } else {
+    recordSessionMistake(currentQuestion.value)
   }
   totalAnswered.value++
   saveCurrentQuestionState()
 
-  const res = await api('/quiz/answer', {
-    method: 'POST',
-    body: JSON.stringify({
-      wordId: currentQuestion.value.id,
-      correct: isCorrect.value,
-      earnedXp: isCorrect.value ? 10 : 2
+  try {
+    const res = await api('/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({
+        wordId: currentQuestion.value.id,
+        correct: isCorrect.value,
+        earnedXp: isCorrect.value ? 10 : 2,
+      }),
     })
-  })
-  earnedXpTotal.value += res.earnedXp || (isCorrect.value ? 10 : 2)
+    earnedXpTotal.value += res.earnedXp || (isCorrect.value ? 10 : 2)
+  } catch (e) {
+    console.error('Cevap kaydedilemedi:', e)
+  }
 }
 
 function nextMcQuestion() {
@@ -186,7 +254,6 @@ function nextMcQuestion() {
   }
 }
 
-// Mode 2: Flashcard Logic
 async function rateFlashcard(remembered) {
   if (!currentQuestion.value || isAnswered.value) return
   isAnswered.value = true
@@ -194,20 +261,25 @@ async function rateFlashcard(remembered) {
 
   if (remembered) {
     score.value++
-    fireMiniConfetti()
+  } else {
+    recordSessionMistake(currentQuestion.value)
   }
   totalAnswered.value++
   saveCurrentQuestionState()
 
-  const res = await api('/quiz/answer', {
-    method: 'POST',
-    body: JSON.stringify({
-      wordId: currentQuestion.value.id,
-      correct: remembered,
-      earnedXp: remembered ? 5 : 2
+  try {
+    const res = await api('/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({
+        wordId: currentQuestion.value.id,
+        correct: remembered,
+        earnedXp: remembered ? 5 : 2,
+      }),
     })
-  })
-  earnedXpTotal.value += res.earnedXp || (remembered ? 5 : 2)
+    earnedXpTotal.value += res.earnedXp || (remembered ? 5 : 2)
+  } catch (e) {
+    console.error('Kart değerlendirmesi kaydedilemedi:', e)
+  }
 
   isCardFlipped.value = false
   if (currentIndex.value + 1 < questions.value.length) {
@@ -218,7 +290,6 @@ async function rateFlashcard(remembered) {
   }
 }
 
-// Mode 3: Match Game Logic
 function selectMatchOption(item, type) {
   if (matchedIds.value.has(item.id)) return
   matchError.value = false
@@ -230,59 +301,89 @@ function selectMatchOption(item, type) {
 
   if (selectedEn.value && selectedTr.value) {
     if (selectedEn.value.id === selectedTr.value.id) {
-      matchedIds.value.add(selectedEn.value.id)
-      score.value++
-      fireMiniConfetti()
+      const matchedId = selectedEn.value.id
+      matchedIds.value.add(matchedId)
+      if (!matchPenalizedIds.value.has(matchedId)) {
+        score.value++
+      }
 
       api('/quiz/answer', {
         method: 'POST',
-        body: JSON.stringify({ wordId: selectedEn.value.id, correct: true, earnedXp: 8 })
-      }).then((res) => {
-        earnedXpTotal.value += res.earnedXp || 8
+        body: JSON.stringify({ wordId: matchedId, correct: true, earnedXp: 8 }),
       })
+        .then((res) => {
+          earnedXpTotal.value += res.earnedXp || 8
+        })
+        .catch(() => {})
 
       selectedEn.value = null
       selectedTr.value = null
 
       if (matchedIds.value.size === matchPairs.value.length) {
         totalAnswered.value = matchPairs.value.length
-        setTimeout(() => finishSession(), 600)
+        setTimeout(() => finishSession(), 450)
       }
     } else {
       matchError.value = true
+      matchWrongAttempts.value++
+      const wrongEnId = selectedEn.value.id
+      const pairObj = matchPairs.value.find((p) => Number(p.id) === Number(wrongEnId))
+      if (pairObj) recordSessionMistake(pairObj)
+
+      // Feed match error into the adaptive priority algorithm once per word per round
+      if (!matchPenalizedIds.value.has(wrongEnId)) {
+        matchPenalizedIds.value.add(wrongEnId)
+        api('/quiz/answer', {
+          method: 'POST',
+          body: JSON.stringify({ wordId: wrongEnId, correct: false, earnedXp: 2 }),
+        }).catch(() => {})
+      }
+
       setTimeout(() => {
         selectedEn.value = null
         selectedTr.value = null
         matchError.value = false
-      }, 700)
+      }, 650)
     }
   }
 }
 
-// Mode 4: Spelling Logic
 async function handleSpellingSubmit() {
-  if (isAnswered.value || !currentQuestion.value || !spellingInput.value.trim()) return
-  isAnswered.value = true
-  const userText = spellingInput.value.trim().toLowerCase()
-  const correctText = currentQuestion.value.correctAnswer.toLowerCase()
+  if (!currentQuestion.value) return
+  if (isAnswered.value) {
+    nextSpellingQuestion()
+    return
+  }
+  if (!spellingInput.value.trim()) return
 
-  isCorrect.value = userText === correctText
+  isAnswered.value = true
+  const userText = spellingInput.value.trim().toLowerCase().replace(/\s+/g, ' ')
+  const accepted = Array.isArray(currentQuestion.value.acceptedAnswers) && currentQuestion.value.acceptedAnswers.length
+    ? currentQuestion.value.acceptedAnswers
+    : [String(currentQuestion.value.correctAnswer || '').toLowerCase()]
+
+  isCorrect.value = accepted.includes(userText)
   if (isCorrect.value) {
     score.value++
-    fireMiniConfetti()
+  } else {
+    recordSessionMistake(currentQuestion.value)
   }
   totalAnswered.value++
   saveCurrentQuestionState()
 
-  const res = await api('/quiz/answer', {
-    method: 'POST',
-    body: JSON.stringify({
-      wordId: currentQuestion.value.id,
-      correct: isCorrect.value,
-      earnedXp: isCorrect.value ? 12 : 3
+  try {
+    const res = await api('/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({
+        wordId: currentQuestion.value.id,
+        correct: isCorrect.value,
+        earnedXp: isCorrect.value ? 12 : 3,
+      }),
     })
-  })
-  earnedXpTotal.value += res.earnedXp || (isCorrect.value ? 12 : 3)
+    earnedXpTotal.value += res.earnedXp || (isCorrect.value ? 12 : 3)
+  } catch (e) {
+    console.error('Yazım cevabı kaydedilemedi:', e)
+  }
 }
 
 function nextSpellingQuestion() {
@@ -296,63 +397,29 @@ function nextSpellingQuestion() {
 }
 
 async function finishSession() {
-  showResult.value = true
   activeMode.value = 'result'
-
   if (earnedXpTotal.value > 0) {
     try {
       const res = await api('/quiz/finish', {
         method: 'POST',
-        body: JSON.stringify({ totalXp: earnedXpTotal.value })
+        body: JSON.stringify({ totalXp: earnedXpTotal.value }),
       })
       if (res.gamification && vocab.stats) {
         vocab.stats.xp = res.gamification.xp
         vocab.stats.streakDays = res.gamification.streakDays
       }
     } catch (e) {
-      console.error('Bitiş XP kaydetme hatası:', e)
+      console.error('Oturum kaydetme hatası:', e)
     }
   }
-
-  if (totalAnswered.value > 0 && score.value / totalAnswered.value >= 0.7) {
-    confetti({
-      particleCount: 120,
-      spread: 70,
-      origin: { y: 0.6 }
-    })
-  }
+  await vocab.fetchStats()
 }
-
-function fireMiniConfetti() {
-  confetti({
-    particleCount: 35,
-    spread: 50,
-    origin: { y: 0.7 }
-  })
-}
-
-const examPrefix = computed(() => {
-  const goal = (auth.user?.exam_goal || '').toString().toLowerCase()
-  if (goal.includes('yds')) return 'YDS'
-  if (goal.includes('toefl')) return 'TOEFL'
-  if (goal.includes('ielts')) return 'IELTS'
-  if (goal.includes('kpss')) return 'KPSS'
-  if (goal.includes('other') || goal.includes('genel') || goal.includes('akademik')) return 'Akademik'
-  return 'YÖKDİL'
-})
-
-const academicRank = computed(() => {
-  const xp = vocab.stats?.xp || 0
-  const p = examPrefix.value
-  if (xp >= 4000) return { title: `👑 ${p} Üstadı (Profesör)`, next: null, color: '#f59e0b' }
-  if (xp >= 1500) return { title: '🎓 Doçent Adayı (Associate)', next: `👑 ${p} Üstadı (4000 XP)`, needed: 4000 - xp, color: '#ec4899' }
-  if (xp >= 500) return { title: '🔬 Kelime Araştırmacısı', next: '🎓 Doçent Adayı (1500 XP)', needed: 1500 - xp, color: '#3b82f6' }
-  if (xp >= 100) return { title: '📖 Akademik Okur', next: '🔬 Kelime Araştırmacısı (500 XP)', needed: 500 - xp, color: '#10b981' }
-  return { title: `🌱 ${p} Adayı (Beginner)`, next: '📖 Akademik Okur (100 XP)', needed: 100 - xp, color: '#c084fc' }
-})
 
 function confirmExitMenu() {
-  if (confirm('⚠️ Seans devam ediyor! Menüye dönerseniz bu seansta elde ettiğiniz ilerleme kaybedilecektir. Çıkmak istediğinize emin misiniz?')) {
+  if (
+    totalAnswered.value === 0 ||
+    confirm('Oturum devam ediyor. Menüye dönerseniz mevcut oturum ilerlemeniz kaybolacaktır. Çıkmak istiyor musunuz?')
+  ) {
     earnedXpTotal.value = 0
     activeMode.value = 'menu'
   }
@@ -375,83 +442,107 @@ function previousQuestion() {
       <!-- 1. MODE SELECTION MENU -->
       <div v-if="activeMode === 'menu'" class="mode-menu">
         <header class="menu-header">
-          <h1>⚡ Akıllı Quiz & Eğlenceli Çalışma Merkezi</h1>
+          <h1>Çalışma ve Ölçme Merkezi</h1>
           <p class="subtitle">
-            Hafızanızı güçlendirmek, bağlaç ve kelimeleri kalıcı öğrenmek için dilediğiniz test modunu seçin.
+            Hata yaptığınız kelimeler adaptif tekrar algoritmasıyla otomatik olarak önceliklendirilir ve daha sık karşınıza getirilir.
           </p>
 
-          <div v-if="errorMsg" class="error-banner glass-card">⚠️ {{ errorMsg }}</div>
+          <div v-if="errorMsg" class="error-banner" role="alert">
+            <AppIcon name="alert" :size="16" />
+            <span>{{ errorMsg }}</span>
+          </div>
 
           <div class="filter-bar glass-card">
             <div class="filter-item">
-              <label>📁 Çalışılacak Bölüm:</label>
-              <select v-model="selectedSectionId" class="form-input select-sm">
-                <option value="">🌟 Tüm Defterim (Kelimelerin Tümü)</option>
+              <label for="quiz-section">Çalışılacak Bölüm</label>
+              <select id="quiz-section" v-model="selectedSectionId" class="form-input select-sm">
+                <option value="">Tüm Defterim</option>
                 <option v-for="sec in vocab.sections" :key="sec.id" :value="sec.id">
-                  {{ sec.icon }} {{ sec.name }} ({{ sec.word_count || 0 }} kelime)
+                  {{ cleanSectionName(sec.name) }} ({{ sec.word_count || 0 }} kelime)
                 </option>
               </select>
             </div>
+
             <div class="filter-item">
-              <label>🎯 Soru Sayısı:</label>
-              <select v-model.number="questionLimit" class="form-input select-sm">
-                <option :value="5">5 Soru - Kısa Pratik Seansı</option>
-                <option :value="10">10 Soru - Standart Akademik Test</option>
-                <option :value="20">20 Soru - Kapsamlı Bilgi Taraması</option>
-                <option :value="30">30 Soru - Yoğun Sınav Simülasyonu</option>
+              <label for="quiz-focus">Tekrar Stratejisi</label>
+              <select id="quiz-focus" v-model="focusMode" class="form-input select-sm">
+                <option value="adaptive">Akıllı Öncelik (Hata Ağırlıklı)</option>
+                <option value="mistakes">Sadece Hata Yapılanlar ({{ weakWordsCount }})</option>
+              </select>
+            </div>
+
+            <div class="filter-item">
+              <label for="quiz-limit">Soru Sayısı</label>
+              <select id="quiz-limit" v-model.number="questionLimit" class="form-input select-sm">
+                <option :value="5">5 Soru — Kısa Tekrar</option>
+                <option :value="10">10 Soru — Standart Test</option>
+                <option :value="20">20 Soru — Kapsamlı Tarama</option>
+                <option :value="30">30 Soru — Sınav Simülasyonu</option>
               </select>
             </div>
           </div>
         </header>
 
         <div class="modes-grid">
-          <div class="mode-card glass-card" @click="startQuiz('multiple_choice')">
-            <div class="mode-icon mc-icon">🎯</div>
-            <div class="mode-info">
-              <h3>Çoktan Seçmeli Akıllı Quiz</h3>
-              <p>İngilizce kelimeyi görün, 4 seçenek arasından doğru Türkçe anlamı hızlıca bulun ve testinizi tamamlayın.</p>
+          <button type="button" class="mode-card glass-card" @click="startQuiz('multiple_choice')">
+            <div class="mode-icon">
+              <AppIcon name="target" :size="22" />
             </div>
-          </div>
+            <div class="mode-info">
+              <h3>Çoktan Seçmeli Test</h3>
+              <p>Aynı türdeki akıllı çeldiricilerle kelime anlamı ve bağlam testi çözün; hata yapılanlar öncelik kazanır.</p>
+            </div>
+          </button>
 
-          <div class="mode-card glass-card" @click="startQuiz('flashcard')">
-            <div class="mode-icon fc-icon">🎴</div>
-            <div class="mode-info">
-              <h3>Dinamik Bilgi Kartları (Flashcard)</h3>
-              <p>Önce kelimeyi veya bağlacı düşünün, kartı çevirip anlamını ve örnek cümlesini görün. Kendi kendinizi test edin.</p>
+          <button type="button" class="mode-card glass-card" @click="startQuiz('flashcard')">
+            <div class="mode-icon">
+              <AppIcon name="layers" :size="22" />
             </div>
-          </div>
+            <div class="mode-info">
+              <h3>Bilgi Kartları (Flashcard)</h3>
+              <p>Anlamı zihninizden çağırın, kartı çevirip eş anlam ve örnek cümle ile kendinizi değerlendirin.</p>
+            </div>
+          </button>
 
-          <div class="mode-card glass-card" @click="startQuiz('match')">
-            <div class="mode-icon match-icon">🧩</div>
-            <div class="mode-info">
-              <h3>Hızlı Eşleştirme Modu (Speed Match)</h3>
-              <p>Ekrandaki İngilizce ve Türkçe kartları doğru eşleştirip eşleşmeleri tamamlayın. Pratik ve akılda kalıcı!</p>
+          <button type="button" class="mode-card glass-card" @click="startQuiz('match')">
+            <div class="mode-icon">
+              <AppIcon name="shuffle" :size="22" />
             </div>
-          </div>
+            <div class="mode-info">
+              <h3>Hızlı Eşleştirme</h3>
+              <p>İngilizce ve Türkçe karşılıkları hızla eşleştirin; hatalı eşleşmeler otomatik tekrar listesine eklenir.</p>
+            </div>
+          </button>
 
-          <div class="mode-card glass-card" @click="startQuiz('spelling')">
-            <div class="mode-icon spell-icon">⌨️</div>
-            <div class="mode-info">
-              <h3>Örnek Cümlede Boşluk Doldurma</h3>
-              <p>İngilizce kelimenin örnek cümlesindeki yerini doğru harflerle yazarak doldurun. YÖKDİL cloze-test becerinizi katlayın.</p>
+          <button type="button" class="mode-card glass-card" @click="startQuiz('spelling')">
+            <div class="mode-icon">
+              <AppIcon name="type" :size="22" />
             </div>
-          </div>
+            <div class="mode-info">
+              <h3>Kelime Yazma &amp; Cloze Test</h3>
+              <p>Bağlam cümlesindeki boşluğu harf ipucu desteğiyle doğru yazarak doldurun; YÖKDİL &amp; YDS yazım hakimiyeti kazanın.</p>
+            </div>
+          </button>
         </div>
       </div>
 
       <!-- LOADING STATE -->
       <div v-else-if="loading" class="loading-state glass-card">
-        <div class="spinner">⚡</div>
-        <h3>Akıllı çalışma seansınız hazırlanıyor...</h3>
-        <p>Kelimeler ve çeldirici şıklar optimize ediliyor.</p>
+        <h3>Çalışma oturumu hazırlanıyor...</h3>
+        <p>Hata geçmişinize göre en öncelikli kelimeler seçiliyor.</p>
       </div>
 
-      <!-- 2. MODE 1: MULTIPLE CHOICE QUIZ -->
+      <!-- 2. MULTIPLE CHOICE -->
       <div v-else-if="activeMode === 'multiple_choice' && currentQuestion" class="game-area">
         <div class="game-header">
           <div class="header-btns">
-            <button class="btn btn-ghost btn-sm" @click="confirmExitMenu">← Menüye Dön</button>
-            <button v-if="currentIndex > 0" class="btn btn-ghost btn-sm prev-btn ml-2" @click="previousQuestion">← Önceki Soru</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="confirmExitMenu">
+              <AppIcon name="arrow-left" :size="14" />
+              <span>Menü</span>
+            </button>
+            <button v-if="currentIndex > 0" type="button" class="btn btn-ghost btn-sm" @click="previousQuestion">
+              Önceki Soru
+            </button>
           </div>
           <div class="progress-info">
             <span>Soru {{ currentIndex + 1 }} / {{ questions.length }}</span>
@@ -462,44 +553,69 @@ function previousQuestion() {
         </div>
 
         <div class="question-card glass-card">
-          <span class="q-type">{{ currentQuestion.wordType || 'Genel' }}</span>
+          <div class="card-meta-row">
+            <span class="q-type">{{ currentQuestion.wordType || 'Genel' }}</span>
+            <span v-if="currentQuestion.wrongCount > 0" class="priority-pill">
+              <AppIcon name="alert" :size="12" />
+              <span>Öncelikli Tekrar · {{ currentQuestion.wrongCount }} yanlış</span>
+            </span>
+          </div>
           <h2 class="q-word">{{ currentQuestion.english }}</h2>
           <p v-if="currentQuestion.example" class="q-example">"{{ currentQuestion.example }}"</p>
-          <div v-if="currentQuestion.synonyms" class="q-syn">Eş Anlam: {{ currentQuestion.synonyms }}</div>
+          <div v-if="currentQuestion.synonyms" class="q-syn">
+            <strong>Eş Anlam:</strong> {{ currentQuestion.synonyms }}
+          </div>
         </div>
 
         <div class="options-grid">
           <button
             v-for="opt in currentQuestion.options"
             :key="opt"
+            type="button"
             class="option-btn glass-card"
             :class="{
               selected: selectedAnswer === opt,
               correct: isAnswered && opt === currentQuestion.correctAnswer,
-              wrong: isAnswered && selectedAnswer === opt && opt !== currentQuestion.correctAnswer
+              wrong: isAnswered && selectedAnswer === opt && opt !== currentQuestion.correctAnswer,
             }"
             :disabled="isAnswered"
             @click="handleMcAnswer(opt)"
           >
             <span>{{ opt }}</span>
-            <span v-if="isAnswered && opt === currentQuestion.correctAnswer" class="icon correct-ic">✓</span>
-            <span v-if="isAnswered && selectedAnswer === opt && opt !== currentQuestion.correctAnswer" class="icon wrong-ic">✕</span>
+            <AppIcon
+              v-if="isAnswered && opt === currentQuestion.correctAnswer"
+              name="check"
+              :size="18"
+              class="correct-ic"
+            />
+            <AppIcon
+              v-else-if="isAnswered && selectedAnswer === opt && opt !== currentQuestion.correctAnswer"
+              name="x"
+              :size="18"
+              class="wrong-ic"
+            />
           </button>
         </div>
 
         <div v-if="isAnswered" class="next-action">
-          <button class="btn btn-primary btn-lg next-btn" @click="nextMcQuestion">
-            {{ currentIndex + 1 < questions.length ? 'Sonraki Soru →' : 'Sonuçları Gör 🎉' }}
+          <button type="button" class="btn btn-primary btn-lg" @click="nextMcQuestion">
+            <span>{{ currentIndex + 1 < questions.length ? 'Sonraki Soru' : 'Sonuçları Görüntüle' }}</span>
+            <AppIcon name="arrow-right" :size="16" />
           </button>
         </div>
       </div>
 
-      <!-- 3. MODE 2: FLASHCARD REVIEW -->
+      <!-- 3. FLASHCARD REVIEW -->
       <div v-else-if="activeMode === 'flashcard' && currentQuestion" class="game-area">
         <div class="game-header">
           <div class="header-btns">
-            <button class="btn btn-ghost btn-sm" @click="confirmExitMenu">← Menüye Dön</button>
-            <button v-if="currentIndex > 0" class="btn btn-ghost btn-sm prev-btn ml-2" @click="previousQuestion">← Önceki Kart</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="confirmExitMenu">
+              <AppIcon name="arrow-left" :size="14" />
+              <span>Menü</span>
+            </button>
+            <button v-if="currentIndex > 0" type="button" class="btn btn-ghost btn-sm" @click="previousQuestion">
+              Önceki Kart
+            </button>
           </div>
           <div class="progress-info">
             <span>Kart {{ currentIndex + 1 }} / {{ questions.length }}</span>
@@ -509,110 +625,128 @@ function previousQuestion() {
           </div>
         </div>
 
-        <div
-          class="flashcard-scene"
-          @click="isCardFlipped = !isCardFlipped"
-        >
+        <div class="flashcard-scene" @click="isCardFlipped = !isCardFlipped">
           <div class="flashcard-inner" :class="{ flipped: isCardFlipped }">
-            <!-- Front -->
             <div class="fc-face fc-front glass-card">
-              <span class="fc-type">{{ currentQuestion.wordType || 'Genel' }}</span>
+              <div class="card-meta-row">
+                <span class="q-type">{{ currentQuestion.wordType || 'Genel' }}</span>
+                <span v-if="currentQuestion.wrongCount > 0" class="priority-pill">
+                  <AppIcon name="alert" :size="12" />
+                  <span>{{ currentQuestion.wrongCount }} yanlış</span>
+                </span>
+              </div>
               <h2 class="fc-word">{{ currentQuestion.english }}</h2>
-              <p class="fc-prompt">👇 Anlamını görmek ve örnek cümleyi okumak için karta tıklayın</p>
+              <p class="fc-prompt">Anlamı ve örnek cümleyi görmek için karta tıklayın</p>
             </div>
 
-            <!-- Back -->
             <div class="fc-face fc-back glass-card">
-              <span class="fc-type">Türkçe Anlamı</span>
+              <span class="q-type">Türkçe Karşılık</span>
               <h2 class="fc-word-tr">{{ currentQuestion.turkish }}</h2>
               <div v-if="currentQuestion.synonyms" class="fc-syn">
                 <strong>Eş Anlam:</strong> {{ currentQuestion.synonyms }}
               </div>
               <p v-if="currentQuestion.example" class="fc-ex">"{{ currentQuestion.example }}"</p>
-              <p v-if="currentQuestion.notes" class="fc-not">📝 {{ currentQuestion.notes }}</p>
+              <p v-if="currentQuestion.notes" class="fc-not"><strong>Not:</strong> {{ currentQuestion.notes }}</p>
             </div>
           </div>
         </div>
 
         <div v-if="!isAnswered" class="flashcard-actions">
-          <button class="btn btn-ghost fc-rate-btn again-btn" @click="rateFlashcard(false)">
-            <span class="btn-ic">🔄</span> Tekrar Bakmam Lazım
+          <button type="button" class="btn btn-ghost fc-rate-btn" @click="rateFlashcard(false)">
+            <AppIcon name="refresh" :size="16" />
+            <span>Tekrar Etmeliyim</span>
           </button>
-          <button class="btn btn-primary fc-rate-btn learned-btn" @click="rateFlashcard(true)">
-            <span class="btn-ic">✨</span> Çok İyi Biliyorum
+          <button type="button" class="btn btn-primary fc-rate-btn" @click="rateFlashcard(true)">
+            <AppIcon name="check" :size="16" />
+            <span>Biliyorum</span>
           </button>
         </div>
 
         <div v-else class="next-action-card glass-card">
           <div class="fc-answered-badge">
-            {{ selectedAnswer === 'yes' ? '✨ Harika! Bu kelimeyi öğrendi olarak işaretlediniz.' : '🔄 Bu kelimeyi tekrar çalışılacak olarak not ettik.' }}
+            {{
+              selectedAnswer === 'yes'
+                ? 'Bu kart biliyorum olarak kaydedildi.'
+                : 'Bu kart tekrar listesine işaretlendi.'
+            }}
           </div>
-          <button class="btn btn-primary btn-lg next-btn-spacious" @click="nextMcQuestion">
-            {{ currentIndex + 1 < questions.length ? 'Sonraki Kart →' : 'Sonuçları Gör 🎉' }}
+          <button type="button" class="btn btn-primary btn-lg" @click="nextMcQuestion">
+            <span>{{ currentIndex + 1 < questions.length ? 'Sonraki Kart' : 'Sonuçları Görüntüle' }}</span>
+            <AppIcon name="arrow-right" :size="16" />
           </button>
         </div>
       </div>
 
-      <!-- 4. MODE 3: MATCH GAME -->
+      <!-- 4. MATCH GAME -->
       <div v-else-if="activeMode === 'match'" class="game-area">
         <div class="game-header">
-          <button class="btn btn-ghost btn-sm" @click="confirmExitMenu">← Menüye Dön</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="confirmExitMenu">
+            <AppIcon name="arrow-left" :size="14" />
+            <span>Menü</span>
+          </button>
           <div class="progress-info">
-            <span>Eşleşen: {{ matchedIds.size }} / {{ matchPairs.length }} Çift</span>
+            <span>Eşleşen: {{ matchedIds.size }} / {{ matchPairs.length }} · Hata: {{ matchWrongAttempts }}</span>
           </div>
         </div>
 
         <div class="match-instructions glass-card">
-          💡 Bir İngilizce kart seçin, ardından doğru Türkçe anlamına tıklayarak tahtayı temizleyin!
+          Sol sütundan bir İngilizce ifade seçip sağ sütundaki doğru Türkçe karşılığıyla eşleştirin.
         </div>
 
         <div class="match-board">
-          <!-- English Cards -->
           <div class="match-column">
-            <h4 class="col-title">🇬🇧 İngilizce</h4>
-            <div
+            <h4 class="col-title">İngilizce</h4>
+            <button
               v-for="item in enOptions"
               :key="item.id"
+              type="button"
               class="match-card glass-card"
               :class="{
                 selected: selectedEn && selectedEn.id === item.id,
                 matched: matchedIds.has(item.id),
-                'shake-error': matchError && selectedEn && selectedEn.id === item.id
+                'shake-error': matchError && selectedEn && selectedEn.id === item.id,
               }"
-              @click="!matchedIds.has(item.id) && selectMatchOption(item, 'en')"
+              :disabled="matchedIds.has(item.id)"
+              @click="selectMatchOption(item, 'en')"
             >
               <span>{{ item.text }}</span>
-              <span v-if="matchedIds.has(item.id)" class="match-check">✓</span>
-            </div>
+              <AppIcon v-if="matchedIds.has(item.id)" name="check" :size="16" class="match-check" />
+            </button>
           </div>
 
-          <!-- Turkish Cards -->
           <div class="match-column">
-            <h4 class="col-title">🇹🇷 Türkçe Anlamı</h4>
-            <div
+            <h4 class="col-title">Türkçe Karşılık</h4>
+            <button
               v-for="item in trOptions"
               :key="item.id"
+              type="button"
               class="match-card glass-card"
               :class="{
                 selected: selectedTr && selectedTr.id === item.id,
                 matched: matchedIds.has(item.id),
-                'shake-error': matchError && selectedTr && selectedTr.id === item.id
+                'shake-error': matchError && selectedTr && selectedTr.id === item.id,
               }"
-              @click="!matchedIds.has(item.id) && selectMatchOption(item, 'tr')"
+              :disabled="matchedIds.has(item.id)"
+              @click="selectMatchOption(item, 'tr')"
             >
               <span>{{ item.text }}</span>
-              <span v-if="matchedIds.has(item.id)" class="match-check">✓</span>
-            </div>
+              <AppIcon v-if="matchedIds.has(item.id)" name="check" :size="16" class="match-check" />
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- 5. MODE 4: SPELLING / TYPING -->
+      <!-- 5. SPELLING / PROFESSIONAL WRITING CARD -->
       <div v-else-if="activeMode === 'spelling' && currentQuestion" class="game-area">
         <div class="game-header">
           <div class="header-btns">
-            <button class="btn btn-ghost btn-sm" @click="confirmExitMenu">← Menüye Dön</button>
-            <button v-if="currentIndex > 0" class="btn btn-ghost btn-sm prev-btn ml-2" @click="previousQuestion">← Önceki Soru</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="confirmExitMenu">
+              <AppIcon name="arrow-left" :size="14" />
+              <span>Menü</span>
+            </button>
+            <button v-if="currentIndex > 0" type="button" class="btn btn-ghost btn-sm" @click="previousQuestion">
+              Önceki Soru
+            </button>
           </div>
           <div class="progress-info">
             <span>Soru {{ currentIndex + 1 }} / {{ questions.length }}</span>
@@ -622,69 +756,167 @@ function previousQuestion() {
           </div>
         </div>
 
-        <div class="question-card glass-card">
-          <span class="q-type">{{ currentQuestion.wordType || 'Genel' }} • Yazım Testi</span>
-          <h3 class="spell-tr">Türkçe Anlamı: <strong>{{ currentQuestion.turkish }}</strong></h3>
-
-          <div v-if="currentQuestion.exampleMasked" class="masked-sentence">
-            "{{ currentQuestion.exampleMasked }}"
+        <div class="writing-card glass-card">
+          <div class="writing-card-top">
+            <div class="wc-badges">
+              <span class="q-type">{{ currentQuestion.wordType || 'Genel' }}</span>
+              <span class="diff-pill">{{ difficultyLabels[currentQuestion.difficulty || 2] }}</span>
+              <span v-if="currentQuestion.wrongCount > 0" class="priority-pill">
+                <AppIcon name="alert" :size="12" />
+                <span>Öncelikli · {{ currentQuestion.wrongCount }} yanlış</span>
+              </span>
+            </div>
+            <span class="length-tag">{{ spellingLetterCount }} harf</span>
           </div>
-          <div v-else class="masked-sentence">
-            İngilizce kelimeyi aşağıdaki kutuya doğru harflerle yazın.
-          </div>
-        </div>
 
-        <form @submit.prevent="handleSpellingSubmit" class="spelling-form">
-          <div class="input-row">
-            <input
-              v-model="spellingInput"
-              class="form-input spelling-input"
-              placeholder="İngilizce kelimeyi buraya yazın..."
-              :disabled="isAnswered"
-              autofocus
-            />
+          <div class="wc-meaning-block">
+            <span class="wc-label">Türkçe Karşılık</span>
+            <h2 class="wc-turkish">{{ currentQuestion.turkish }}</h2>
+            <p v-if="currentQuestion.synonyms" class="wc-syn">
+              <strong>Eş Anlam İpucu:</strong> {{ currentQuestion.synonyms }}
+            </p>
+          </div>
+
+          <div class="wc-context-box">
+            <span class="wc-label">Bağlam Cümlesi</span>
+            <p v-if="maskedSentenceParts" class="wc-sentence">
+              <span>{{ maskedSentenceParts.before }}</span>
+              <span
+                class="inline-blank"
+                :class="{
+                  filled: !!spellingInput.trim(),
+                  correct: isAnswered && isCorrect,
+                  wrong: isAnswered && !isCorrect,
+                }"
+              >
+                {{
+                  isAnswered
+                    ? currentQuestion.correctAnswer
+                    : spellingInput.trim() || '········'
+                }}
+              </span>
+              <span>{{ maskedSentenceParts.after }}</span>
+            </p>
+            <p v-else class="wc-sentence muted-sentence">
+              Bu kelime için kayıtlı örnek cümle bulunmuyor; İngilizce karşılığını doğrudan aşağıya yazın.
+            </p>
+          </div>
+
+          <div v-if="!isAnswered" class="wc-hint-row">
             <button
-              v-if="!isAnswered"
-              type="submit"
-              class="btn btn-primary spell-submit"
-              :disabled="!spellingInput.trim()"
+              type="button"
+              class="hint-toggle-btn"
+              @click="showSpellingHint = !showSpellingHint"
             >
-              Cevapla ↵
+              <AppIcon :name="showSpellingHint ? 'eye-off' : 'eye'" :size="14" />
+              <span>{{ showSpellingHint ? 'İpucunu Gizle' : 'Harf İpucu Göster' }}</span>
             </button>
+            <code v-if="showSpellingHint" class="hint-pattern">{{ spellingHintPattern }}</code>
           </div>
-        </form>
 
-        <div v-if="isAnswered" class="spell-feedback glass-card" :class="{ correct: isCorrect, wrong: !isCorrect }">
-          <div class="fb-icon">{{ isCorrect ? '🎉 Doğru Yazım!' : '❌ Eksik veya Hatalı Yazım' }}</div>
-          <div class="fb-detail">
-            <span>Doğru Cevap: <strong>{{ currentQuestion.fullEnglish }}</strong></span>
+          <form @submit.prevent="handleSpellingSubmit" class="wc-input-form">
+            <div class="input-row">
+              <input
+                v-model="spellingInput"
+                class="form-input spelling-input"
+                placeholder="İngilizce kelimeyi yazın ve Enter'a basın..."
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                :disabled="isAnswered"
+                autofocus
+              />
+              <button
+                v-if="!isAnswered"
+                type="submit"
+                class="btn btn-primary spell-submit"
+                :disabled="!spellingInput.trim()"
+              >
+                <span>Kontrol Et</span>
+                <AppIcon name="check" :size="15" />
+              </button>
+            </div>
+          </form>
+
+          <div v-if="isAnswered" class="wc-result-bar" :class="{ correct: isCorrect, wrong: !isCorrect }">
+            <div class="wc-result-header">
+              <div class="fb-title">
+                <AppIcon :name="isCorrect ? 'check-circle' : 'alert'" :size="18" />
+                <span>{{ isCorrect ? 'Doğru Yazım' : 'Hatalı veya Eksik Yazım' }}</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" @click="nextSpellingQuestion">
+                <span>{{ currentIndex + 1 < questions.length ? 'Sonraki Soru' : 'Sonuçları Gör' }}</span>
+                <AppIcon name="arrow-right" :size="14" />
+              </button>
+            </div>
+
+            <div class="wc-compare-grid">
+              <div class="compare-cell">
+                <span class="compare-label">Sizin Yanıtınız</span>
+                <span class="compare-val" :class="isCorrect ? 'val-ok' : 'val-bad'">{{ spellingInput }}</span>
+              </div>
+              <div class="compare-cell">
+                <span class="compare-label">Doğru Yazım</span>
+                <span class="compare-val val-ok">{{ currentQuestion.fullEnglish }}</span>
+              </div>
+            </div>
+
+            <p v-if="currentQuestion.notes" class="wc-note">
+              <strong>Not:</strong> {{ currentQuestion.notes }}
+            </p>
           </div>
-          <button class="btn btn-primary next-btn mt-3" @click="nextSpellingQuestion">
-            {{ currentIndex + 1 < questions.length ? 'Sonraki Soru →' : 'Sonuçları Gör 🎉' }}
-          </button>
         </div>
       </div>
 
       <!-- 6. RESULT SUMMARY -->
       <div v-else-if="activeMode === 'result'" class="result-area glass-card">
-        <span class="res-icon">{{ score / (totalAnswered || 1) >= 0.7 ? '🏆' : '💪' }}</span>
-        <h2>Tebrikler! Seansı Tamamladınız</h2>
-        <p class="res-sub">Bu seans boyunca gösterdiğiniz akademik kelime performansı:</p>
+        <div class="res-icon-wrap" :class="{ strong: accuracyPercent >= 70 }">
+          <AppIcon :name="accuracyPercent >= 70 ? 'award' : 'check-circle'" :size="30" />
+        </div>
+        <h2>Oturum Tamamlandı</h2>
+        <p class="res-sub">
+          Performansınız kaydedildi; hata yapılan kelimeler bir sonraki oturumda otomatik olarak önceliklendirilecektir.
+        </p>
 
         <div class="res-stats">
           <div class="res-stat-box">
             <span class="rs-val">{{ score }} / {{ totalAnswered }}</span>
-            <span class="rs-lbl">Doğru Cevap</span>
+            <span class="rs-lbl">Doğru Yanıt</span>
           </div>
           <div class="res-stat-box">
-            <span class="rs-val" style="color: #10b981;">%{{ Math.round((score / (totalAnswered || 1)) * 100) }}</span>
+            <span class="rs-val success-val">%{{ accuracyPercent }}</span>
             <span class="rs-lbl">Başarı Oranı</span>
           </div>
         </div>
 
+        <div v-if="sessionMistakes.length > 0" class="mistakes-review-box">
+          <h4>Tekrar Gerektiren Kelimeler ({{ sessionMistakes.length }})</h4>
+          <div class="mistakes-list">
+            <div v-for="m in sessionMistakes" :key="m.id" class="mistake-row">
+              <span class="m-en">{{ m.english }}</span>
+              <span class="m-tr">{{ m.turkish }}</span>
+            </div>
+          </div>
+        </div>
+
         <div class="res-actions">
-          <button class="btn btn-ghost" @click="activeMode = 'menu'">🎯 Yeni Mod Seç</button>
-          <button class="btn btn-primary btn-glow" @click="router.push('/dashboard')">🏠 Ana Sayfaya Dön</button>
+          <button
+            v-if="sessionMistakes.length > 0"
+            type="button"
+            class="btn btn-primary"
+            @click="retrySessionMistakes"
+          >
+            <AppIcon name="refresh" :size="15" />
+            <span>Hatalı Kelimeleri Hemen Tekrar Et ({{ sessionMistakes.length }})</span>
+          </button>
+          <button type="button" class="btn btn-ghost" @click="activeMode = 'menu'">
+            <AppIcon name="target" :size="15" />
+            <span>Yeni Oturum</span>
+          </button>
+          <button type="button" class="btn btn-ghost" @click="router.push('/dashboard')">
+            <AppIcon name="home" :size="15" />
+            <span>Genel Bakış</span>
+          </button>
         </div>
       </div>
     </div>
@@ -694,171 +926,134 @@ function previousQuestion() {
 <style scoped>
 .quiz-content {
   padding: 2.25rem 1.5rem 5rem;
-  max-width: 900px;
+  max-width: 920px;
   margin: 0 auto;
 }
 
 .menu-header {
   text-align: center;
-  margin-bottom: 2.5rem;
-  padding: 0 0.5rem;
+  margin-bottom: 2rem;
 }
 
 .menu-header h1 {
-  font-size: clamp(1.4rem, 5vw, 2.2rem);
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
   font-weight: 800;
-  margin-bottom: 0.6rem;
-  line-height: 1.3;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  color: var(--text-primary);
-  background: linear-gradient(135deg, #ffffff, #c084fc);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Light mode specific override so the gradient doesn't wash out on light background */
-[data-theme="light"] .menu-header h1 {
-  background: none;
-  -webkit-text-fill-color: initial;
-  color: #0f172a;
-  text-shadow: 0 1px 12px rgba(79, 70, 229, 0.15);
+  margin-bottom: 0.5rem;
 }
 
 .subtitle {
   color: var(--text-secondary);
-  font-size: clamp(0.9rem, 3vw, 1.05rem);
-  max-width: 650px;
-  margin: 0 auto 1.75rem;
-  line-height: 1.6;
-  word-break: break-word;
-  overflow-wrap: break-word;
+  font-size: 0.96rem;
+  max-width: 620px;
+  margin: 0 auto 1.65rem;
 }
 
 .error-banner {
-  padding: 1rem;
-  border-radius: 12px;
-  background: rgba(248, 113, 113, 0.15);
-  border: 1px solid rgba(248, 113, 113, 0.3);
-  color: #f87171;
-  margin-bottom: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--error);
+  margin-bottom: 1.25rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .filter-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
-  padding: 1.25rem 1.5rem;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  text-align: left;
 }
 
 .filter-item {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
 .filter-item label {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
 }
 
 .select-sm {
-  padding: 0.45rem 0.85rem !important;
-  font-size: 0.875rem;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.select-sm option {
-  background: #111118;
-  color: #fff;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.85rem;
+  width: 100%;
 }
 
 .modes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
 }
 
 .mode-card {
-  padding: 1.75rem;
+  padding: 1.5rem;
   display: flex;
   align-items: flex-start;
-  gap: 1.25rem;
+  gap: 1.1rem;
   cursor: pointer;
-  transition: all 0.25s;
+  text-align: left;
+  color: var(--text-primary);
 }
 
 .mode-card:hover {
-  transform: translateY(-5px);
-  border-color: rgba(139, 92, 246, 0.5);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(139, 92, 246, 0.2);
+  transform: translateY(-2px);
+  border-color: var(--accent);
 }
 
 .mode-icon {
-  width: 58px;
-  height: 58px;
-  border-radius: 16px;
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(99, 102, 241, 0.28);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
   flex-shrink: 0;
 }
 
-.mc-icon {
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.3);
-}
-
-.fc-icon {
-  background: rgba(236, 72, 153, 0.15);
-  border: 1px solid rgba(236, 72, 153, 0.3);
-}
-
-.match-icon {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.spell-icon {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
 .mode-info h3 {
-  font-size: 1.2rem;
+  font-size: 1.075rem;
   font-weight: 700;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.35rem;
 }
 
 .mode-info p {
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   color: var(--text-secondary);
-  line-height: 1.5;
-  margin-bottom: 1rem;
+  line-height: 1.55;
 }
 
-.mode-tag {
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.2rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
+.loading-state {
+  text-align: center;
+  padding: 3.5rem 2rem;
 }
 
-/* GAME AREAS */
+.loading-state h3 {
+  margin-bottom: 0.4rem;
+}
+
+.loading-state p {
+  color: var(--text-secondary);
+}
+
 .game-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.5rem;
   gap: 1rem;
   flex-wrap: wrap;
 }
@@ -867,18 +1062,15 @@ function previousQuestion() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 .progress-info {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
-  flex: 1;
-  min-width: 180px;
-  max-width: 300px;
-  font-size: 0.85rem;
+  align-items: flex-end;
+  gap: 0.35rem;
+  min-width: 190px;
+  font-size: 0.825rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -886,133 +1078,145 @@ function previousQuestion() {
 .progress-bar {
   width: 100%;
   height: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #6366f1, #a855f7);
-  transition: width 0.3s ease;
+  background: var(--accent);
+  transition: width 0.25s ease;
 }
 
-.xp-gain-badge {
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.15);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  color: #38bdf8;
-  font-weight: 800;
-  font-size: 0.85rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: inline-flex;
+.card-meta-row {
+  display: flex;
   align-items: center;
-  height: 32px;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
 }
 
 .question-card {
-  padding: 2.5rem 2rem;
+  padding: 2.25rem 1.75rem;
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .q-type {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #a855f7;
-  background: rgba(168, 85, 247, 0.15);
-  padding: 0.25rem 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  padding: 0.22rem 0.7rem;
   border-radius: 999px;
-  margin-bottom: 1rem;
+}
+
+.diff-pill {
+  display: inline-block;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid var(--border);
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+}
+
+.priority-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--warning);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
 }
 
 .q-word {
-  font-size: 2.25rem;
+  font-size: clamp(1.6rem, 4.5vw, 2.2rem);
   font-weight: 800;
   color: var(--text-primary);
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.65rem;
 }
 
 .q-example {
-  font-size: 1.05rem;
+  font-size: 1rem;
   color: var(--text-secondary);
   font-style: italic;
-  margin-bottom: 0.5rem;
 }
 
 .q-syn {
-  font-size: 0.875rem;
-  color: #38bdf8;
-  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 0.55rem;
 }
 
 .options-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.15rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
 }
 
 .option-btn {
-  padding: 1.35rem;
-  text-align: left;
-  font-size: 1.05rem;
+  padding: 1.15rem 1.25rem;
+  font-size: 0.975rem;
   font-weight: 600;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: #f8fafc !important;
-  background: rgba(30, 41, 59, 0.85) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 0.75rem;
+  text-align: left;
 }
 
 .option-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  transform: translateX(5px);
+  border-color: var(--accent);
 }
 
 .option-btn.correct {
-  background: rgba(52, 211, 153, 0.2);
-  border-color: #34d399;
-  color: #34d399;
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.14);
 }
 
 .option-btn.wrong {
-  background: rgba(248, 113, 113, 0.2);
-  border-color: #f87171;
-  color: #f87171;
+  border-color: var(--error);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.correct-ic {
+  color: var(--success);
+}
+
+.wrong-ic {
+  color: var(--error);
 }
 
 .next-action {
-  margin-top: 2rem;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
 }
 
-.next-btn {
-  padding: 1rem 2.5rem;
-  font-size: 1.05rem;
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
-}
-
-/* FLASHCARD SCENE */
+/* Flashcard */
 .flashcard-scene {
-  perspective: 1000px;
-  width: 100%;
-  height: 360px;
-  margin-bottom: 2rem;
+  perspective: 1200px;
   cursor: pointer;
+  margin-bottom: 1.5rem;
 }
 
 .flashcard-inner {
-  width: 100%;
-  height: 100%;
   position: relative;
-  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 270px;
+  transition: transform 0.5s ease;
   transform-style: preserve-3d;
 }
 
@@ -1024,572 +1228,524 @@ function previousQuestion() {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
+  padding: 2.25rem 1.75rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2.5rem;
   text-align: center;
 }
 
 .fc-back {
   transform: rotateY(180deg);
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(30, 41, 59, 0.85));
 }
 
 .fc-word {
-  font-size: 2.5rem;
+  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
   font-weight: 800;
-  color: var(--text-primary);
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .fc-prompt {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  margin-top: auto;
-}
-
-.fc-word-tr {
-  font-size: 2.25rem;
-  font-weight: 800;
-  color: #34d399;
-  margin-bottom: 0.75rem;
-}
-
-.fc-syn {
-  font-size: 0.95rem;
-  color: #38bdf8;
-  margin-bottom: 0.75rem;
-}
-
-.fc-ex {
-  font-size: 1rem;
-  font-style: italic;
-  color: var(--text-secondary);
-  margin-bottom: 0.5rem;
-}
-
-.fc-not {
   font-size: 0.85rem;
   color: var(--text-muted);
 }
 
+.fc-word-tr {
+  font-size: clamp(1.4rem, 4vw, 1.9rem);
+  font-weight: 800;
+  color: var(--success);
+  margin: 0.75rem 0 0.5rem;
+}
+
+.fc-syn,
+.fc-ex,
+.fc-not {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-top: 0.35rem;
+}
+
+.fc-ex {
+  font-style: italic;
+}
+
 .flashcard-actions {
   display: flex;
-  gap: 1.25rem;
   justify-content: center;
+  gap: 0.85rem;
   flex-wrap: wrap;
 }
 
 .fc-rate-btn {
-  flex: 1;
-  min-width: 220px;
-  padding: 1.15rem;
-  font-size: 1.05rem;
-}
-
-.again-btn {
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  color: #fbbf24;
-}
-
-.again-btn:hover {
-  background: rgba(251, 191, 36, 0.15);
-}
-
-.learned-btn {
-  box-shadow: 0 0 20px rgba(52, 211, 153, 0.3);
+  min-width: 190px;
 }
 
 .next-action-card {
-  margin-top: 1.5rem;
-  padding: 2rem 1.5rem;
-  border-radius: 16px;
+  padding: 1.25rem;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
-  border: 1px dashed var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  gap: 0.9rem;
 }
 
 .fc-answered-badge {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  text-align: center;
-}
-
-.next-btn-spacious {
-  padding: 1rem 3rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  box-shadow: 0 4px 20px rgba(139, 92, 246, 0.3);
-}
-
-/* MATCH BOARD */
-.match-instructions {
-  padding: 1rem 1.25rem;
-  margin-bottom: 1.75rem;
-  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--text-secondary);
-  font-size: 0.95rem;
+}
+
+/* Match Mode */
+.match-instructions {
+  padding: 0.9rem 1.15rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  margin-bottom: 1.25rem;
 }
 
 .match-board {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
 }
 
 .match-column {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.65rem;
 }
 
 .col-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  margin-bottom: 0.35rem;
-  text-align: center;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
 }
 
 .match-card {
-  padding: 1.15rem 1.25rem;
-  cursor: pointer;
+  padding: 0.95rem 1.1rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-weight: 600;
-  transition: all 0.2s;
-  color: #f8fafc !important;
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.match-card:hover:not(.matched) {
-  background: rgba(255, 255, 255, 0.1);
-  transform: scale(1.02);
+  text-align: left;
 }
 
 .match-card.selected {
   border-color: var(--accent);
-  background: rgba(99, 102, 241, 0.2);
-  box-shadow: 0 0 16px rgba(99, 102, 241, 0.3);
+  background: var(--accent-soft);
 }
 
 .match-card.matched {
-  opacity: 0.35;
-  background: rgba(52, 211, 153, 0.15);
-  border-color: #34d399;
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.12);
+  opacity: 0.72;
   cursor: default;
-  transform: scale(0.96);
+}
+
+.match-card.shake-error {
+  border-color: var(--error);
+  background: rgba(239, 68, 68, 0.14);
 }
 
 .match-check {
-  color: #34d399;
+  color: var(--success);
+}
+
+/* Professional Writing Card */
+.writing-card {
+  padding: 1.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.writing-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.wc-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.length-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wc-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.wc-turkish {
+  font-size: clamp(1.35rem, 3.5vw, 1.75rem);
   font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.3;
 }
 
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
+.wc-syn {
+  margin-top: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
 }
 
-.shake-error {
-  animation: shake 0.3s ease-in-out;
-  border-color: #f87171 !important;
-  background: rgba(248, 113, 113, 0.2) !important;
+.wc-context-box {
+  padding: 1.15rem 1.3rem;
+  border-radius: 11px;
+  background: rgba(148, 163, 184, 0.06);
+  border: 1px solid var(--border);
 }
 
-/* SPELLING MODE */
-.spell-tr {
-  font-size: 1.35rem;
-  margin-bottom: 1rem;
+.wc-sentence {
+  font-size: 1.03rem;
+  line-height: 1.75;
+  color: var(--text-primary);
 }
 
-.masked-sentence {
-  font-size: 1.15rem;
-  color: #c084fc;
-  font-family: monospace;
-  background: rgba(0, 0, 0, 0.3);
-  padding: 1.25rem;
-  border-radius: 12px;
-  margin-top: 1rem;
+.muted-sentence {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
 }
 
-.spelling-form {
-  margin-bottom: 1.5rem;
+.inline-blank {
+  display: inline-block;
+  padding: 0.08rem 0.6rem;
+  margin: 0 0.15rem;
+  border-radius: 6px;
+  border-bottom: 2px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  min-width: 78px;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.inline-blank.correct {
+  border-bottom-color: var(--success);
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--success);
+}
+
+.inline-blank.wrong {
+  border-bottom-color: var(--error);
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--error);
+}
+
+.wc-hint-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.hint-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.hint-toggle-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.hint-pattern {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  background: var(--accent-soft);
+  padding: 0.3rem 0.7rem;
+  border-radius: 7px;
 }
 
 .input-row {
   display: flex;
-  gap: 1rem;
+  gap: 0.7rem;
 }
 
 .spelling-input {
-  font-size: 1.15rem !important;
-  padding: 1rem 1.25rem !important;
+  flex: 1;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-.spell-submit {
-  padding: 0 2rem;
-  font-size: 1.1rem;
+.wc-result-bar {
+  padding: 1.15rem 1.25rem;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
 }
 
-.spell-feedback {
-  padding: 1.5rem;
-  text-align: center;
+.wc-result-bar.correct {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
 }
 
-.spell-feedback.correct {
-  background: rgba(52, 211, 153, 0.15);
-  border-color: rgba(52, 211, 153, 0.3);
+.wc-result-bar.wrong {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
 }
 
-.spell-feedback.wrong {
-  background: rgba(248, 113, 113, 0.15);
-  border-color: rgba(248, 113, 113, 0.3);
+.wc-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
-.fb-icon {
-  font-size: 1.35rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
+.fb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-/* RESULT AREA */
+.wc-result-bar.correct .fb-title {
+  color: var(--success);
+}
+
+.wc-result-bar.wrong .fb-title {
+  color: var(--error);
+}
+
+.wc-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.compare-cell {
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.compare-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.compare-val {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.val-ok {
+  color: var(--success);
+}
+
+.val-bad {
+  color: var(--error);
+  text-decoration: line-through;
+}
+
+.wc-note {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* Result Summary */
 .result-area {
-  padding: 3.5rem 2rem;
+  padding: 2.5rem 2rem;
   text-align: center;
-  max-width: 600px;
-  margin: 2rem auto;
 }
 
-.res-icon {
-  font-size: 4rem;
-  display: block;
+.res-icon-wrap {
+  width: 60px;
+  height: 60px;
+  border-radius: 15px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: 1rem;
 }
 
+.res-icon-wrap.strong {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--success);
+}
+
 .result-area h2 {
-  font-size: 2rem;
+  font-size: 1.6rem;
   font-weight: 800;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 
 .res-sub {
   color: var(--text-secondary);
-  margin-bottom: 2.25rem;
+  max-width: 520px;
+  margin: 0 auto 1.75rem;
+  font-size: 0.925rem;
 }
 
 .res-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  margin-bottom: 2.5rem;
+  max-width: 440px;
+  margin: 0 auto 1.75rem;
 }
 
 .res-stat-box {
-  background: rgba(255, 255, 255, 0.04);
-  padding: 1.25rem 0.75rem;
-  border-radius: 14px;
+  padding: 1.15rem;
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.08);
   border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .rs-val {
-  display: block;
-  font-size: 1.5rem;
+  font-size: 1.6rem;
   font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
-.xp-txt { color: #38bdf8; }
-.streak-txt { color: #fbbf24; }
+.rs-val.success-val {
+  color: var(--success);
+}
 
 .rs-lbl {
   font-size: 0.8rem;
   color: var(--text-secondary);
-  margin-top: 0.25rem;
-  display: block;
+  font-weight: 600;
+}
+
+.mistakes-review-box {
+  max-width: 560px;
+  margin: 0 auto 1.75rem;
+  text-align: left;
+  padding: 1.15rem 1.25rem;
+  border-radius: 11px;
+  background: rgba(245, 158, 11, 0.06);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.mistakes-review-box h4 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--warning);
+  margin-bottom: 0.7rem;
+}
+
+.mistakes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mistake-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.88rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.mistake-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.m-en {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.m-tr {
+  color: var(--text-secondary);
+  text-align: right;
 }
 
 .res-actions {
   display: flex;
-  gap: 1rem;
   justify-content: center;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
-.loading-state {
-  text-align: center;
-  padding: 4rem 2rem;
-}
-
-.spinner {
-  font-size: 3rem;
-  display: block;
-  margin-bottom: 1rem;
-  animation: pulse 1.5s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.15); opacity: 0.7; }
-}
-.header-btns {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.prev-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #e2e8f0 !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-}
-
-.prev-btn:hover {
-  background: rgba(255, 255, 255, 0.18) !important;
-  color: #fff !important;
-}
-
-.rank-badge-card {
-  padding: 1.25rem;
-  border-radius: var(--radius-md);
-  background: rgba(30, 41, 59, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  text-align: center;
-}
-
-.rank-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  margin-bottom: 0.35rem;
-}
-
-.rank-progress {
-  font-size: 0.95rem;
-  color: #cbd5e1;
-}
-
-.xp-remaining {
-  color: #f43f5e;
-  font-weight: 700;
-}
-
 @media (max-width: 768px) {
-  .menu-header h1 {
-    font-size: clamp(1.35rem, 5.5vw, 1.85rem);
-    line-height: 1.3;
-    word-break: break-word;
-    overflow-wrap: break-word;
+  .quiz-content {
+    padding: 1.5rem 1rem 5rem;
   }
-  .match-board {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-  .modes-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  .mode-card {
-    padding: 1.25rem 1rem;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.85rem;
-  }
-  .mode-info h3 {
-    font-size: 1.1rem;
-    word-break: break-word;
-    overflow-wrap: break-word;
-  }
-  .mode-info p {
-    font-size: 0.85rem;
-    word-break: break-word;
-    overflow-wrap: break-word;
-  }
-  .res-stats {
+
+  .filter-bar,
+  .modes-grid,
+  .options-grid,
+  .wc-compare-grid {
     grid-template-columns: 1fr;
   }
-  .options-grid {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
+
+  .writing-card {
+    padding: 1.35rem;
   }
-  .option-btn {
-    padding: 1.15rem 1rem;
-    font-size: clamp(0.92rem, 3.8vw, 1.05rem);
-    word-break: break-word;
-    overflow-wrap: break-word;
-    line-height: 1.4;
-  }
-  .question-card, .fc-face {
-    padding: 1.75rem 1.15rem;
-    word-break: break-word;
-    overflow-wrap: break-word;
-  }
-  .q-word, .fc-word, .fc-word-tr {
-    font-size: clamp(1.45rem, 6.5vw, 2rem);
-    word-break: break-word;
-    overflow-wrap: break-word;
-    line-height: 1.25;
-  }
-  .q-example, .fc-ex, .masked-sentence {
-    font-size: clamp(0.88rem, 3.6vw, 1rem);
-    word-break: break-word;
-    overflow-wrap: break-word;
-  }
-  .match-card {
-    padding: 0.85rem 0.75rem;
-    font-size: clamp(0.85rem, 3.5vw, 0.98rem);
-    word-break: break-word;
-    overflow-wrap: break-word;
-    line-height: 1.35;
-  }
-  .game-header {
+
+  .input-row {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
   }
-  .header-btns {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .progress-info {
-    width: 100%;
-    max-width: 100%;
-  }
-  .filter-bar {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 1rem !important;
-    padding: 1.25rem 1rem !important;
-  }
-  .filter-item {
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-  }
-  .filter-item select, .select-sm {
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-  .spelling-form .input-row {
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-  .spelling-input {
-    width: 100%;
-  }
-  .spell-submit {
-    width: 100%;
-  }
+
   .flashcard-actions {
     flex-direction: column;
-    gap: 0.75rem;
   }
+
   .fc-rate-btn {
     width: 100%;
   }
-}
 
-@media (max-width: 480px) {
-  .menu-header h1 {
-    font-size: 1.35rem;
+  .progress-info {
+    align-items: flex-start;
+    width: 100%;
   }
-  .option-btn {
-    font-size: 0.9rem;
-    padding: 1rem 0.85rem;
-  }
-  .q-word, .fc-word, .fc-word-tr {
-    font-size: 1.45rem;
-  }
-  .match-card {
-    font-size: 0.85rem;
-    padding: 0.75rem 0.65rem;
-  }
-}
-
-/* Dynamic Light Mode Enhancements for Quiz Cards and Options */
-[data-theme="light"] .option-btn,
-[data-theme="light"] .match-card {
-  background: var(--bg-card) !important;
-  color: var(--text-primary) !important;
-  border-color: var(--border) !important;
-}
-
-[data-theme="light"] .option-btn:hover:not(:disabled),
-[data-theme="light"] .match-card:hover:not(.matched) {
-  background: #ffffff !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 4px 16px rgba(79, 70, 229, 0.12);
-}
-
-[data-theme="light"] .prev-btn {
-  background: #ffffff !important;
-  color: var(--text-secondary) !important;
-  border-color: var(--border) !important;
-}
-
-[data-theme="light"] .prev-btn:hover {
-  background: #f1f5f9 !important;
-  color: var(--text-primary) !important;
-}
-
-[data-theme="light"] .rank-badge-card {
-  background: #ffffff !important;
-  border-color: var(--border) !important;
-}
-
-/* Light Mode Overrides for Flashcard Faces & Spelling Mode */
-[data-theme="light"] .fc-face {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #0f172a !important;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08) !important;
-}
-
-[data-theme="light"] .fc-word,
-[data-theme="light"] .spell-tr,
-[data-theme="light"] .q-word {
-  color: #0f172a !important;
-}
-
-[data-theme="light"] .fc-word-tr {
-  color: #059669 !important;
-}
-
-[data-theme="light"] .fc-syn {
-  color: #0284c7 !important;
-}
-
-[data-theme="light"] .fc-ex {
-  color: #334155 !important;
-}
-
-[data-theme="light"] .fc-not {
-  color: #475569 !important;
-}
-
-[data-theme="light"] .masked-sentence {
-  background: #f1f5f9 !important;
-  color: #1e1b4b !important;
-  border: 1px solid #cbd5e1 !important;
-  font-weight: 700;
-}
-
-[data-theme="light"] .select-sm,
-[data-theme="light"] .filter-bar select {
-  background: #ffffff !important;
-  color: #0f172a !important;
-  border: 1px solid #cbd5e1 !important;
-}
-
-[data-theme="light"] .select-sm option,
-[data-theme="light"] .filter-bar select option {
-  background: #ffffff !important;
-  color: #0f172a !important;
 }
 </style>

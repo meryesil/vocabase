@@ -7,6 +7,13 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   display_name VARCHAR(255) NOT NULL,
   exam_goal VARCHAR(255),
+  exam_field VARCHAR(50),
+  target_score NUMERIC(5,2),
+  has_taken_exam BOOLEAN DEFAULT FALSE,
+  prev_exam_type VARCHAR(20),
+  prev_exam_score NUMERIC(5,2),
+  prev_exam_correct SMALLINT,
+  prev_exam_wrong SMALLINT,
   xp INTEGER DEFAULT 0,
   streak_days INTEGER DEFAULT 0,
   last_active_date VARCHAR(50),
@@ -20,7 +27,7 @@ CREATE TABLE IF NOT EXISTS sections (
   name VARCHAR(255) NOT NULL,
   description TEXT DEFAULT '',
   color VARCHAR(50) DEFAULT '#6366f1',
-  icon VARCHAR(50) DEFAULT '📚',
+  icon VARCHAR(50) DEFAULT 'book',
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 

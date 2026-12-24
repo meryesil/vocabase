@@ -68,6 +68,7 @@ router.get('/', async (req, res) => {
     )
     res.json({ sections })
   } catch (err) {
+    console.error('Bölüm listeleme hatası:', err)
     res.status(500).json({ error: 'Bölümler alınamadı' })
   }
 })
@@ -87,11 +88,12 @@ router.post('/', async (req, res) => {
         name.trim(),
         description?.trim() || '',
         color || '#6366f1',
-        icon || '📚'
+        icon || 'book'
       ]
     )
     res.status(201).json({ section: { ...rows[0], word_count: 0 } })
   } catch (err) {
+    console.error('Bölüm oluşturma hatası:', err)
     res.status(500).json({ error: 'Bölüm oluşturulamadı' })
   }
 })
@@ -115,6 +117,7 @@ router.patch('/:id', async (req, res) => {
     )
     res.json({ section: updated[0] })
   } catch (err) {
+    console.error('Bölüm güncelleme hatası:', err)
     res.status(500).json({ error: 'Bölüm güncellenemedi' })
   }
 })
@@ -125,6 +128,7 @@ router.delete('/:id', async (req, res) => {
     if (result.rowCount === 0) return res.status(404).json({ error: 'Bölüm bulunamadı' })
     res.json({ ok: true })
   } catch (err) {
+    console.error('Bölüm silme hatası:', err)
     res.status(500).json({ error: 'Bölüm silinemedi' })
   }
 })
