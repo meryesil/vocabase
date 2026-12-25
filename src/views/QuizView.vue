@@ -5,6 +5,7 @@ import { api } from '@/api/client.js'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect from '@/components/AppSelect.vue'
 import { cleanSectionName } from '@/utils/sectionIcons.js'
 
 const route = useRoute()
@@ -48,6 +49,28 @@ const questionHistory = ref({})
 const currentQuestion = computed(() => questions.value[currentIndex.value] || null)
 const accuracyPercent = computed(() => Math.round((score.value / (totalAnswered.value || 1)) * 100))
 const weakWordsCount = computed(() => vocab.stats?.weakWords || 0)
+
+const sectionSelectOptions = computed(() => [
+  { value: '', label: 'Tüm Defterim' },
+  ...vocab.sections.map((sec) => ({
+    value: String(sec.id),
+    label: cleanSectionName(sec.name),
+    color: sec.color,
+    meta: `${sec.word_count || 0}`,
+  })),
+])
+
+const focusSelectOptions = computed(() => [
+  { value: 'adaptive', label: 'Akıllı Öncelik (Hata Ağırlıklı)' },
+  { value: 'mistakes', label: 'Sadece Hata Yapılanlar', meta: String(weakWordsCount.value) },
+])
+
+const limitSelectOptions = [
+  { value: 5, label: '5 Soru', meta: 'Kısa' },
+  { value: 10, label: '10 Soru', meta: 'Standart' },
+  { value: 20, label: '20 Soru', meta: 'Kapsamlı' },
+  { value: 30, label: '30 Soru', meta: 'Simülasyon' },
+]
 
 const maskedSentenceParts = computed(() => {
   const masked = currentQuestion.value?.exampleMasked || ''
@@ -447,38 +470,57 @@ function previousQuestion() {
             Hata yaptığınız kelimeler adaptif tekrar algoritmasıyla otomatik olarak önceliklendirilir ve daha sık karşınıza getirilir.
           </p>
 
-          <div v-if="errorMsg" class="error-banner" role="alert">
-            <AppIcon name="alert" :size="16" />
-            <span>{{ errorMsg }}</span>
+          <div v-if="errorMsg" class="guidance-callout glass-card" role="status">
+            <div class="gc-body">
+              <div class="gc-icon">
+                <AppIcon name="book-open" :size="18" />
+              </div>
+              <div class="gc-text">
+                <strong>Çalışmaya başlamak için kelime ekleyin</strong>
+                <p>{{ errorMsg }}</p>
+              </div>
+            </div>
+            <div class="gc-actions">
+              <button type="button" class="btn btn-primary btn-sm" @click="router.push('/dashboard')">
+                <AppIcon name="plus" :size="14" />
+                <span>Defterlere Git</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="errorMsg = ''">Kapat</button>
+            </div>
           </div>
 
           <div class="filter-bar glass-card">
             <div class="filter-item">
               <label for="quiz-section">Çalışılacak Bölüm</label>
-              <select id="quiz-section" v-model="selectedSectionId" class="form-input select-sm">
-                <option value="">Tüm Defterim</option>
-                <option v-for="sec in vocab.sections" :key="sec.id" :value="sec.id">
-                  {{ cleanSectionName(sec.name) }} ({{ sec.word_count || 0 }} kelime)
-                </option>
-              </select>
+              <AppSelect
+                id="quiz-section"
+                v-model="selectedSectionId"
+                :options="sectionSelectOptions"
+                size="sm"
+                aria-label="Çalışılacak Bölüm"
+              />
             </div>
 
             <div class="filter-item">
               <label for="quiz-focus">Tekrar Stratejisi</label>
-              <select id="quiz-focus" v-model="focusMode" class="form-input select-sm">
-                <option value="adaptive">Akıllı Öncelik (Hata Ağırlıklı)</option>
-                <option value="mistakes">Sadece Hata Yapılanlar ({{ weakWordsCount }})</option>
-              </select>
+              <AppSelect
+                id="quiz-focus"
+                v-model="focusMode"
+                :options="focusSelectOptions"
+                size="sm"
+                aria-label="Tekrar Stratejisi"
+              />
             </div>
 
             <div class="filter-item">
               <label for="quiz-limit">Soru Sayısı</label>
-              <select id="quiz-limit" v-model.number="questionLimit" class="form-input select-sm">
-                <option :value="5">5 Soru — Kısa Tekrar</option>
-                <option :value="10">10 Soru — Standart Test</option>
-                <option :value="20">20 Soru — Kapsamlı Tarama</option>
-                <option :value="30">30 Soru — Sınav Simülasyonu</option>
-              </select>
+              <AppSelect
+                id="quiz-limit"
+                v-model="questionLimit"
+                :options="limitSelectOptions"
+                size="sm"
+                aria-label="Soru Sayısı"
+              />
             </div>
           </div>
         </header>
@@ -948,18 +990,55 @@ function previousQuestion() {
   margin: 0 auto 1.65rem;
 }
 
-.error-banner {
-  display: inline-flex;
+.guidance-callout {
+  display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.75rem 1rem;
-  border-radius: 10px;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: var(--error);
-  margin-bottom: 1.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.1rem 1.35rem;
+  margin-bottom: 1.4rem;
+  text-align: left;
+  border-left: 3px solid var(--text-primary);
+  flex-wrap: wrap;
+}
+
+.gc-body {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex: 1;
+  min-width: 240px;
+}
+
+.gc-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gc-text strong {
+  display: block;
+  font-size: 0.925rem;
+  color: var(--text-primary);
+  margin-bottom: 0.15rem;
+}
+
+.gc-text p {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.gc-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .filter-bar {
@@ -1008,16 +1087,16 @@ function previousQuestion() {
 
 .mode-card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 
 .mode-icon {
   width: 46px;
   height: 46px;
   border-radius: 11px;
-  background: var(--accent-soft);
-  border: 1px solid rgba(99, 102, 241, 0.28);
-  color: var(--accent);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1085,7 +1164,7 @@ function previousQuestion() {
 
 .progress-fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--text-primary);
   transition: width 0.25s ease;
 }
 
@@ -1106,15 +1185,16 @@ function previousQuestion() {
 
 .q-type {
   display: inline-block;
-  font-size: 0.73rem;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid rgba(99, 102, 241, 0.25);
-  padding: 0.22rem 0.7rem;
-  border-radius: 999px;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  padding: 0.22rem 0.65rem;
+  border-radius: 6px;
 }
 
 .diff-pill {
@@ -1142,10 +1222,12 @@ function previousQuestion() {
 }
 
 .q-word {
-  font-size: clamp(1.6rem, 4.5vw, 2.2rem);
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 4.8vw, 2.55rem);
+  font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 0.65rem;
+  letter-spacing: -0.015em;
 }
 
 .q-example {
@@ -1179,7 +1261,7 @@ function previousQuestion() {
 }
 
 .option-btn:hover:not(:disabled) {
-  border-color: var(--accent);
+  border-color: var(--text-primary);
 }
 
 .option-btn.correct {
@@ -1241,9 +1323,11 @@ function previousQuestion() {
 }
 
 .fc-word {
-  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 4.8vw, 2.6rem);
+  font-weight: 600;
   margin-bottom: 0.75rem;
+  letter-spacing: -0.015em;
 }
 
 .fc-prompt {
@@ -1337,8 +1421,9 @@ function previousQuestion() {
 }
 
 .match-card.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--text-primary);
+  background: var(--bg-primary);
+  box-shadow: 0 0 0 1px var(--text-primary);
 }
 
 .match-card.matched {
@@ -1435,9 +1520,9 @@ function previousQuestion() {
   padding: 0.08rem 0.6rem;
   margin: 0 0.15rem;
   border-radius: 6px;
-  border-bottom: 2px solid var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-bottom: 2px solid var(--text-primary);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
   font-weight: 700;
   min-width: 78px;
   text-align: center;
@@ -1483,12 +1568,13 @@ function previousQuestion() {
 }
 
 .hint-pattern {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.92rem;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--text-primary);
   letter-spacing: 0.04em;
-  background: var(--accent-soft);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
   padding: 0.3rem 0.7rem;
   border-radius: 7px;
 }
@@ -1600,8 +1686,9 @@ function previousQuestion() {
   width: 60px;
   height: 60px;
   border-radius: 15px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1645,8 +1732,9 @@ function previousQuestion() {
 }
 
 .rs-val {
+  font-family: var(--font-mono);
   font-size: 1.6rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }

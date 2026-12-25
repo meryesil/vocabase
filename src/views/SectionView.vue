@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import WordEditorModal from '@/components/WordEditorModal.vue'
 import { resolveSectionIcon, cleanSectionName } from '@/utils/sectionIcons.js'
 
 const route = useRoute()
@@ -27,29 +29,6 @@ const wordForm = ref({
   difficulty: 2,
 })
 
-const wordTypes = [
-  'Genel',
-  'Edat (Preposition)',
-  'Edat (Zaman / Yer / Yön)',
-  'Bağlaç (Conjunction)',
-  'Bağlaç (Zıtlık)',
-  'Bağlaç (Neden-Sonuç)',
-  'Bağlaç (Ekleme)',
-  'Bağlaç (Koşul)',
-  'Fiil (Verb)',
-  'Phrasal Verb / Fiil',
-  'İsim (Noun)',
-  'Sıfat (Adjective)',
-  'Zarf (Adverb)',
-  'Deyim / Kalıp (Idiom)',
-]
-
-const difficultyOptions = [
-  { value: 1, label: 'Temel' },
-  { value: 2, label: 'Orta Akademik' },
-  { value: 3, label: 'İleri YÖKDİL / YDS' },
-]
-
 const sectionId = computed(() => Number(route.params.id))
 const section = computed(() => vocab.sections.find((s) => Number(s.id) === sectionId.value))
 const isLearnedSection = computed(() => !!section.value?.name?.includes('Öğrenilen'))
@@ -58,6 +37,14 @@ const movableSections = computed(() => {
   if (!movingWord.value) return []
   return vocab.sections.filter((s) => Number(s.id) !== Number(movingWord.value.section_id))
 })
+
+const movableSectionOptions = computed(() =>
+  movableSections.value.map((sec) => ({
+    value: sec.id,
+    label: cleanSectionName(sec.name),
+    color: sec.color,
+  }))
+)
 
 const filteredWords = computed(() => {
   let list = vocab.words || []
@@ -219,32 +206,45 @@ function checkFrontendDuplicate(allWords, newEng, excludeId = null) {
   return null
 }
 
-async function saveWordForm() {
+async function saveWordForm(submittedData) {
   modalError.value = ''
-  if (!wordForm.value.english.trim() || !wordForm.value.turkish.trim()) {
+  const payload = submittedData || wordForm.value
+  const english = (payload.english || '').trim()
+  const turkish = (payload.turkish || '').trim()
+
+  if (!english || !turkish) {
     modalError.value = 'İngilizce kelime ve Türkçe anlam alanları zorunludur.'
     return
   }
 
   if (vocab.allWords && vocab.allWords.length > 0) {
-    const dup = checkFrontendDuplicate(vocab.allWords, wordForm.value.english, editingWordId.value)
+    const dup = checkFrontendDuplicate(vocab.allWords, english, editingWordId.value)
     if (dup && dup.sectionName) {
       modalError.value =
-        dup.existingEnglish.toLowerCase() !== wordForm.value.english.trim().toLowerCase()
-          ? `"${wordForm.value.english.trim()}" (veya "${dup.matchedToken}") zaten "${dup.sectionName}" bölümünde "${dup.existingEnglish}" olarak kayıtlı.`
-          : `"${wordForm.value.english.trim()}" kelimesi zaten "${dup.sectionName}" bölümünde kayıtlı.`
+        dup.existingEnglish.toLowerCase() !== english.toLowerCase()
+          ? `"${english}" (veya "${dup.matchedToken}") zaten "${dup.sectionName}" bölümünde "${dup.existingEnglish}" olarak kayıtlı.`
+          : `"${english}" kelimesi zaten "${dup.sectionName}" bölümünde kayıtlı.`
       return
     }
   }
 
   savingWord.value = true
   try {
+    const cleanData = {
+      english,
+      turkish,
+      example: (payload.example || '').trim(),
+      notes: (payload.notes || '').trim(),
+      wordType: payload.wordType || 'Genel',
+      synonyms: (payload.synonyms || '').trim(),
+      difficulty: Number(payload.difficulty) || 2,
+    }
     if (editingWordId.value) {
-      await vocab.updateWord(editingWordId.value, { ...wordForm.value })
+      await vocab.updateWord(editingWordId.value, cleanData)
       showWordModal.value = false
       showFeedback('Kelime bilgileri güncellendi.', 'success')
     } else {
-      await vocab.addWord({ sectionId: sectionId.value, ...wordForm.value })
+      await vocab.addWord({ sectionId: sectionId.value, ...cleanData })
       showWordModal.value = false
       showFeedback('Kelime bölüme eklendi.', 'success')
     }
@@ -294,9 +294,9 @@ async function removeWord(id) {
         <div class="section-info">
           <div
             class="section-icon"
-            :style="{ background: section.color + '1c', borderColor: section.color + '44', color: section.color }"
+            :style="{ borderColor: section.color || 'var(--border-strong)' }"
           >
-            <AppIcon :name="resolveSectionIcon(section.icon)" :size="24" />
+            <AppIcon :name="resolveSectionIcon(section.icon)" :size="22" />
           </div>
           <div>
             <h1>{{ cleanSectionName(section.name) }}</h1>
@@ -434,152 +434,57 @@ async function removeWord(id) {
       </div>
     </div>
 
-    <!-- Add / Edit Word Card Modal -->
-    <Teleport to="body">
-      <div v-if="showWordModal" class="modal-overlay" @click.self="showWordModal = false">
-        <div class="modal editor-modal glass-card">
-          <div class="modal-header-row">
-            <div>
-              <span class="modal-eyebrow">{{ editingWordId ? 'Kelime Güncelleme' : 'Yeni Kelime Kaydı' }}</span>
-              <h2>{{ editingWordId ? 'Kelime Kartını Düzenle' : 'Yeni Kelime / Bağlaç Ekle' }}</h2>
-            </div>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showWordModal = false">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-
-          <form @submit.prevent="saveWordForm" class="modal-form">
-            <div class="editor-section">
-              <span class="editor-section-title">Temel Bilgiler</span>
-              <div class="form-row">
-                <div class="form-group flex-1">
-                  <label for="wf-en">İngilizce İfade *</label>
-                  <input
-                    id="wf-en"
-                    v-model="wordForm.english"
-                    class="form-input"
-                    placeholder="Örn: nevertheless"
-                    required
-                  />
-                </div>
-                <div class="form-group flex-1">
-                  <label for="wf-tr">Türkçe Karşılık *</label>
-                  <input
-                    id="wf-tr"
-                    v-model="wordForm.turkish"
-                    class="form-input"
-                    placeholder="Örn: buna rağmen, yine de"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group flex-1">
-                  <label for="wf-type">Tür / Kategori</label>
-                  <select id="wf-type" v-model="wordForm.wordType" class="form-input">
-                    <option v-for="wt in wordTypes" :key="wt" :value="wt">{{ wt }}</option>
-                  </select>
-                </div>
-                <div class="form-group flex-1">
-                  <label>Zorluk Düzeyi</label>
-                  <div class="diff-seg">
-                    <button
-                      v-for="opt in difficultyOptions"
-                      :key="opt.value"
-                      type="button"
-                      class="diff-seg-btn"
-                      :class="{ active: wordForm.difficulty === opt.value }"
-                      @click="wordForm.difficulty = opt.value"
-                    >
-                      {{ opt.label }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="editor-section">
-              <span class="editor-section-title">Sınav Bağlamı ve Notlar</span>
-              <div class="form-group">
-                <label for="wf-syn">Eş Anlamlılar (Opsiyonel)</label>
-                <input
-                  id="wf-syn"
-                  v-model="wordForm.synonyms"
-                  class="form-input"
-                  placeholder="Örn: however, yet, even so"
-                />
-              </div>
-
-              <div class="form-group">
-                <label for="wf-ex">Örnek Cümle (Yazım ve cloze testinde kullanılır)</label>
-                <textarea
-                  id="wf-ex"
-                  v-model="wordForm.example"
-                  class="form-input"
-                  rows="2"
-                  placeholder="Örn: Nevertheless, the study yielded significant results."
-                ></textarea>
-              </div>
-
-              <div class="form-group">
-                <label for="wf-notes">Kullanım Notu (Opsiyonel)</label>
-                <input
-                  id="wf-notes"
-                  v-model="wordForm.notes"
-                  class="form-input"
-                  placeholder="Örn: Noktalı virgül sonrası cümle geçişinde sık sorulur."
-                />
-              </div>
-            </div>
-
-            <p v-if="modalError" class="error-msg" role="alert">{{ modalError }}</p>
-
-            <div class="modal-actions">
-              <button type="button" class="btn btn-ghost" @click="showWordModal = false">İptal</button>
-              <button type="submit" class="btn btn-primary" :disabled="savingWord">
-                {{ savingWord ? 'Kaydediliyor...' : editingWordId ? 'Değişiklikleri Kaydet' : 'Kelimeyi Kaydet' }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </Teleport>
+    <!-- Add / Edit Word Studio Modal -->
+    <WordEditorModal
+      :open="showWordModal"
+      :mode="editingWordId ? 'edit' : 'create'"
+      :initial-data="wordForm"
+      :saving="savingWord"
+      :error-message="modalError"
+      @close="showWordModal = false"
+      @submit="saveWordForm"
+    />
 
     <!-- Move Word Modal -->
     <Teleport to="body">
       <div v-if="movingWord" class="modal-overlay" @click.self="movingWord = null">
-        <div class="modal glass-card">
-          <div class="modal-header-row">
-            <h2>Kelimeyi Başka Bölüme Taşı</h2>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="movingWord = null">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-          <p class="modal-desc">"<strong>{{ movingWord.english }}</strong>" kelimesini taşımak istediğiniz hedef bölümü seçin.</p>
+        <div class="modal-frame" role="dialog" aria-modal="true">
+          <div class="modal">
+            <div class="modal-header-row">
+              <div>
+                <span class="modal-eyebrow">BÖLÜM AKTARIMI</span>
+                <h2>Kelimeyi Başka Bölüme Taşı</h2>
+              </div>
+              <button type="button" class="modal-close-btn" aria-label="Kapat" @click="movingWord = null">
+                <AppIcon name="x" :size="17" />
+              </button>
+            </div>
+            <p class="modal-desc">"<strong>{{ movingWord.english }}</strong>" kelimesini taşımak istediğiniz hedef bölümü seçin.</p>
 
-          <div v-if="movableSections.length > 0" class="form-group" style="margin-top: 1rem;">
-            <label>Hedef Bölüm</label>
-            <select v-model="targetMoveSectionId" class="form-input">
-              <option v-for="sec in movableSections" :key="sec.id" :value="sec.id">
-                {{ cleanSectionName(sec.name) }}
-              </option>
-            </select>
-          </div>
-          <p v-else class="modal-desc" style="margin-top: 0.75rem;">
-            Taşınabilecek başka bir bölüm bulunmuyor. Önce yeni bir bölüm oluşturabilirsiniz.
-          </p>
+            <div v-if="movableSections.length > 0" class="form-group" style="margin-top: 1rem;">
+              <label>Hedef Bölüm</label>
+              <AppSelect
+                v-model="targetMoveSectionId"
+                :options="movableSectionOptions"
+                placeholder="Bölüm seçin"
+                aria-label="Hedef Bölüm"
+              />
+            </div>
+            <p v-else class="modal-desc" style="margin-top: 0.75rem;">
+              Taşınabilecek başka bir bölüm bulunmuyor. Önce yeni bir bölüm oluşturabilirsiniz.
+            </p>
 
-          <div class="modal-actions" style="margin-top: 1.4rem;">
-            <button type="button" class="btn btn-ghost" @click="movingWord = null">İptal</button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="!targetMoveSectionId || movableSections.length === 0 || movingBusy"
-              @click="executeMove"
-            >
-              {{ movingBusy ? 'Taşınıyor...' : 'Taşı' }}
-            </button>
+            <div class="modal-actions" style="margin-top: 1.4rem;">
+              <button type="button" class="btn btn-ghost" @click="movingWord = null">Vazgeç</button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                :disabled="!targetMoveSectionId || movableSections.length === 0 || movingBusy"
+                @click="executeMove"
+              >
+                {{ movingBusy ? 'Taşınıyor...' : 'Taşı' }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -651,10 +556,13 @@ async function removeWord(id) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 13px;
-  border: 1px solid transparent;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-primary);
+  box-shadow: var(--card-shadow);
   flex-shrink: 0;
 }
 
@@ -672,8 +580,9 @@ async function removeWord(id) {
 .word-counter {
   display: inline-block;
   margin-top: 0.35rem;
-  font-size: 0.8rem;
-  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
@@ -730,9 +639,11 @@ async function removeWord(id) {
 }
 
 .word-en {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--accent);
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
 }
 
 .type-badge {
@@ -875,8 +786,9 @@ async function removeWord(id) {
   width: 52px;
   height: 52px;
   border-radius: 13px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -903,33 +815,52 @@ async function removeWord(id) {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(2, 6, 23, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(6, 9, 15, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 1.25rem;
+}
+
+.modal-frame {
+  width: 100%;
+  max-width: 500px;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    0 28px 70px -16px rgba(0, 0, 0, 0.6),
+    0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="light"] .modal-frame {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 28px 64px -16px rgba(15, 23, 42, 0.24),
+    0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 .modal {
   width: 100%;
-  max-width: 540px;
-  padding: 1.85rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 1.65rem 1.75rem;
   max-height: 90vh;
   overflow-y: auto;
 }
 
-.editor-modal {
-  max-width: 620px;
-}
-
 .modal-eyebrow {
   display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
   margin-bottom: 0.2rem;
 }
 
@@ -938,7 +869,7 @@ async function removeWord(id) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1.05rem;
 }
 
 .modal h2 {
@@ -947,16 +878,22 @@ async function removeWord(id) {
 }
 
 .modal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--text-muted);
-  padding: 0.3rem;
-  border-radius: 8px;
+  color: var(--text-secondary);
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
 }
 
 .modal-close-btn:hover {
   color: var(--text-primary);
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  background: var(--bg-primary);
 }
 
 .modal-desc {
@@ -964,71 +901,12 @@ async function removeWord(id) {
   font-size: 0.9rem;
 }
 
-.modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-}
-
-.editor-section {
-  padding: 1.1rem;
-  border-radius: 11px;
-  background: rgba(148, 163, 184, 0.05);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.95rem;
-}
-
-.editor-section-title {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.diff-seg {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 3px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: rgba(148, 163, 184, 0.06);
-}
-
-.diff-seg-btn {
-  padding: 0.45rem 0.35rem;
-  border-radius: 6px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: transparent;
-  transition: all 0.2s ease;
-}
-
-.diff-seg-btn.active {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.form-row {
-  display: flex;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-}
-
-.flex-1 {
-  flex: 1;
-  min-width: 210px;
-}
-
 .modal-actions {
   display: flex;
   gap: 0.65rem;
   justify-content: flex-end;
-  margin-top: 0.35rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 }
 
 @media (max-width: 768px) {

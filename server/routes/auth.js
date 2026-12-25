@@ -7,11 +7,14 @@ const router = Router()
 
 const ALLOWED_EXAM_GOALS = new Set(['yokdil', 'yds'])
 const ALLOWED_YOKDIL_FIELDS = new Set(['fen', 'saglik', 'sosyal'])
+const AVATAR_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/
+const MAX_AVATAR_LENGTH = 350000
 
 const USER_SELECT_FIELDS = `
   id, email, display_name, exam_goal, exam_field,
   target_score, has_taken_exam, prev_exam_type,
   prev_exam_score, prev_exam_correct, prev_exam_wrong,
+  avatar_url, bio, study_note, daily_goal, xp, streak_days,
   created_at
 `
 
@@ -32,6 +35,12 @@ function serializeUser(row) {
       row.prev_exam_correct !== null && row.prev_exam_correct !== undefined ? Number(row.prev_exam_correct) : null,
     prev_exam_wrong:
       row.prev_exam_wrong !== null && row.prev_exam_wrong !== undefined ? Number(row.prev_exam_wrong) : null,
+    avatar_url: row.avatar_url || null,
+    bio: row.bio || '',
+    study_note: row.study_note || '',
+    daily_goal: row.daily_goal !== null && row.daily_goal !== undefined ? Number(row.daily_goal) : 15,
+    xp: row.xp || 0,
+    streak_days: row.streak_days || 0,
     created_at: row.created_at,
   }
 }
@@ -145,6 +154,10 @@ router.patch('/me', authMiddleware, async (req, res) => {
     prevExamScore,
     prevExamCorrect,
     prevExamWrong,
+    avatarUrl,
+    bio,
+    studyNote,
+    dailyGoal,
   } = req.body
 
   const updates = []
@@ -160,7 +173,48 @@ router.patch('/me', authMiddleware, async (req, res) => {
     if (trimmed.length < 2) {
       return res.status(400).json({ error: 'Ad soyad en az 2 karakter olmalıdır.' })
     }
+    if (trimmed.length > 80) {
+      return res.status(400).json({ error: 'Ad soyad en fazla 80 karakter olabilir.' })
+    }
     addUpdate('display_name', trimmed)
+  }
+
+  if (avatarUrl !== undefined) {
+    if (avatarUrl === null || avatarUrl === '') {
+      addUpdate('avatar_url', null)
+    } else {
+      const str = String(avatarUrl).trim()
+      if (str.length > MAX_AVATAR_LENGTH || !AVATAR_DATA_URL_RE.test(str)) {
+        return res.status(400).json({
+          error: 'Geçersiz profil fotoğrafı formatı veya boyutu. Lütfen JPG, PNG veya WebP görsel seçin.',
+        })
+      }
+      addUpdate('avatar_url', str)
+    }
+  }
+
+  if (bio !== undefined) {
+    const trimmedBio = String(bio ?? '').trim()
+    if (trimmedBio.length > 400) {
+      return res.status(400).json({ error: 'Hakkımda alanı en fazla 400 karakter olabilir.' })
+    }
+    addUpdate('bio', trimmedBio)
+  }
+
+  if (studyNote !== undefined) {
+    const trimmedNote = String(studyNote ?? '').trim()
+    if (trimmedNote.length > 160) {
+      return res.status(400).json({ error: 'Akademik hedef notu en fazla 160 karakter olabilir.' })
+    }
+    addUpdate('study_note', trimmedNote)
+  }
+
+  if (dailyGoal !== undefined) {
+    const goalNum = Number(dailyGoal)
+    if (!Number.isInteger(goalNum) || goalNum < 5 || goalNum > 200) {
+      return res.status(400).json({ error: 'Günlük kelime hedefi 5 ile 200 arasında tam sayı olmalıdır.' })
+    }
+    addUpdate('daily_goal', goalNum)
   }
 
   let normalizedGoal = null
@@ -258,6 +312,111 @@ router.patch('/me', authMiddleware, async (req, res) => {
   } catch (err) {
     console.error('Profil güncelleme hatası:', err)
     res.status(500).json({ error: 'Profil güncellenemedi' })
+  }
+})
+
+router.post('/change-password', authMiddleware, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {}
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: 'Mevcut şifrenizi ve yeni şifrenizi eksiksiz girin.' })
+  }
+  if (String(newPassword).length < 6) {
+    return res.status(400).json({ error: 'Yeni şifre en az 6 karakter olmalıdır.' })
+  }
+  if (currentPassword === newPassword) {
+    return res.status(400).json({ error: 'Yeni şifre mevcut şifrenizle aynı olamaz.' })
+  }
+
+  try {
+    const { rows } = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.userId])
+    const row = rows[0]
+    if (!row) return res.status(404).json({ error: 'Kullanıcı bulunamadı.' })
+
+    const valid = await bcrypt.compare(currentPassword, row.password_hash)
+    if (!valid) {
+      return res.status(401).json({ error: 'Mevcut şifreniz hatalı.' })
+    }
+
+    const newHash = await bcrypt.hash(String(newPassword), 10)
+    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [newHash, req.userId])
+    res.json({ ok: true, message: 'Şifreniz başarıyla güncellendi.' })
+  } catch (err) {
+    console.error('Şifre güncelleme hatası:', err)
+    res.status(500).json({ error: 'Şifre güncellenemedi. Lütfen tekrar deneyin.' })
+  }
+})
+
+router.post('/change-email', authMiddleware, async (req, res) => {
+  const { newEmail, currentPassword } = req.body || {}
+  const normalized = String(newEmail || '').trim().toLowerCase()
+
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    return res.status(400).json({ error: 'Lütfen geçerli bir yeni e-posta adresi girin.' })
+  }
+  if (!currentPassword) {
+    return res.status(400).json({ error: 'Güvenlik doğrulaması için mevcut şifrenizi girin.' })
+  }
+
+  try {
+    const { rows } = await db.query(
+      `SELECT password_hash, ${USER_SELECT_FIELDS} FROM users WHERE id = $1`,
+      [req.userId]
+    )
+    const row = rows[0]
+    if (!row) return res.status(404).json({ error: 'Kullanıcı bulunamadı.' })
+
+    if (row.email === normalized) {
+      return res.status(400).json({ error: 'Yeni e-posta adresi mevcut adresinizle aynı.' })
+    }
+
+    const valid = await bcrypt.compare(currentPassword, row.password_hash)
+    if (!valid) {
+      return res.status(401).json({ error: 'Mevcut şifreniz hatalı.' })
+    }
+
+    const { rows: existing } = await db.query('SELECT id FROM users WHERE email = $1 AND id <> $2', [
+      normalized,
+      req.userId,
+    ])
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'Bu e-posta adresi başka bir hesap tarafından kullanılıyor.' })
+    }
+
+    const { rows: updated } = await db.query(
+      `UPDATE users SET email = $1 WHERE id = $2 RETURNING ${USER_SELECT_FIELDS}`,
+      [normalized, req.userId]
+    )
+    const user = serializeUser(updated[0])
+    const token = signToken(user)
+    res.json({ token, user })
+  } catch (err) {
+    console.error('E-posta güncelleme hatası:', err)
+    res.status(500).json({ error: 'E-posta güncellenemedi. Lütfen tekrar deneyin.' })
+  }
+})
+
+router.delete('/me', authMiddleware, async (req, res) => {
+  const { currentPassword } = req.body || {}
+  if (!currentPassword) {
+    return res.status(400).json({ error: 'Hesabı silmek için mevcut şifrenizi onaylamanız gerekir.' })
+  }
+
+  try {
+    const { rows } = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.userId])
+    const row = rows[0]
+    if (!row) return res.status(404).json({ error: 'Kullanıcı bulunamadı.' })
+
+    const valid = await bcrypt.compare(currentPassword, row.password_hash)
+    if (!valid) {
+      return res.status(401).json({ error: 'Şifreniz hatalı. Hesap silme işlemi iptal edildi.' })
+    }
+
+    await db.query('DELETE FROM users WHERE id = $1', [req.userId])
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('Hesap silme hatası:', err)
+    res.status(500).json({ error: 'Hesap silinemedi. Lütfen tekrar deneyin.' })
   }
 })
 

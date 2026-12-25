@@ -49,6 +49,18 @@ export const useVocabularyStore = defineStore('vocabulary', () => {
     return section
   }
 
+  async function updateSection(id, payload) {
+    const { section } = await api(`/sections/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+    const idx = sections.value.findIndex((s) => Number(s.id) === Number(id))
+    if (idx !== -1) {
+      sections.value[idx] = { ...sections.value[idx], ...section }
+    }
+    return section
+  }
+
   async function deleteSection(id) {
     await api(`/sections/${id}`, { method: 'DELETE' })
     sections.value = sections.value.filter((s) => Number(s.id) !== Number(id))
@@ -188,6 +200,7 @@ export const useVocabularyStore = defineStore('vocabulary', () => {
     fetchStarterPacks,
     importPack,
     createSection,
+    updateSection,
     deleteSection,
     fetchWords,
     fetchAllWords,

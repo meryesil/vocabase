@@ -4,6 +4,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import WordEditorModal from '@/components/WordEditorModal.vue'
 import { cleanSectionName } from '@/utils/sectionIcons.js'
 
 const router = useRouter()
@@ -50,12 +52,6 @@ const wordTypes = [
   'Deyim / Kalıp (Idiom)',
 ]
 
-const difficultyOptions = [
-  { value: 1, label: 'Temel' },
-  { value: 2, label: 'Orta Akademik' },
-  { value: 3, label: 'İleri YÖKDİL / YDS' },
-]
-
 function showFeedback(text, type = 'success') {
   feedbackMsg.value = { text, type }
   setTimeout(() => {
@@ -76,6 +72,44 @@ const movableSections = computed(() => {
   if (!movingWord.value) return []
   return vocab.sections.filter((s) => Number(s.id) !== Number(movingWord.value.section_id))
 })
+
+const sectionFilterOptions = computed(() => [
+  { value: '', label: 'Tüm Bölümler' },
+  ...vocab.sections.map((sec) => ({
+    value: sec.id,
+    label: cleanSectionName(sec.name),
+    color: sec.color,
+    meta: sec.word_count ? String(sec.word_count) : '',
+  })),
+])
+
+const typeFilterOptions = computed(() => [
+  { value: '', label: 'Tüm Türler' },
+  ...wordTypes.map((wt) => ({ value: wt, label: wt })),
+])
+
+const difficultyFilterOptions = [
+  { value: '', label: 'Tüm Seviyeler' },
+  { value: '1', label: 'Seviye 1 · Temel', meta: 'A2–B1' },
+  { value: '2', label: 'Seviye 2 · Orta Akademik', meta: 'B2' },
+  { value: '3', label: 'Seviye 3 · İleri YÖKDİL / YDS', meta: 'C1' },
+]
+
+const importSectionOptions = computed(() =>
+  vocab.sections.map((sec) => ({
+    value: sec.id,
+    label: cleanSectionName(sec.name),
+    color: sec.color,
+  }))
+)
+
+const movableSectionOptions = computed(() =>
+  movableSections.value.map((sec) => ({
+    value: sec.id,
+    label: cleanSectionName(sec.name),
+    color: sec.color,
+  }))
+)
 
 const filteredWords = computed(() => {
   let list = vocab.allWords || []
@@ -186,23 +220,27 @@ function openEdit(word) {
   showEditModal.value = true
 }
 
-async function saveEdit() {
+async function saveEdit(submittedData) {
   if (!editingWord.value || savingEdit.value) return
   editError.value = ''
-  if (!editingWord.value.english?.trim() || !editingWord.value.turkish?.trim()) {
+  const payload = submittedData || {}
+  const english = (payload.english || '').trim()
+  const turkish = (payload.turkish || '').trim()
+
+  if (!english || !turkish) {
     editError.value = 'İngilizce kelime ve Türkçe anlam boş bırakılamaz.'
     return
   }
   savingEdit.value = true
   try {
     await vocab.updateWord(editingWord.value.id, {
-      english: editingWord.value.english,
-      turkish: editingWord.value.turkish,
-      example: editingWord.value.example,
-      notes: editingWord.value.notes,
-      wordType: editingWord.value.word_type,
-      synonyms: editingWord.value.synonyms,
-      difficulty: editingWord.value.difficulty,
+      english,
+      turkish,
+      example: (payload.example || '').trim(),
+      notes: (payload.notes || '').trim(),
+      wordType: payload.wordType || 'Genel',
+      synonyms: (payload.synonyms || '').trim(),
+      difficulty: Number(payload.difficulty) || 2,
     })
     showEditModal.value = false
     showFeedback('Kelime bilgileri güncellendi.')
@@ -331,42 +369,50 @@ async function handleJsonImport() {
         </div>
 
         <div class="filter-controls">
-          <select v-model="selectedSection" class="form-input filter-select">
-            <option value="">Tüm Bölümler</option>
-            <option v-for="sec in vocab.sections" :key="sec.id" :value="sec.id">
-              {{ cleanSectionName(sec.name) }}
-            </option>
-          </select>
+          <div class="filter-select-slot">
+            <AppSelect
+              v-model="selectedSection"
+              :options="sectionFilterOptions"
+              size="sm"
+              aria-label="Bölüm Filtresi"
+            />
+          </div>
 
-          <select v-model="selectedType" class="form-input filter-select">
-            <option value="">Tüm Türler</option>
-            <option v-for="wt in wordTypes" :key="wt" :value="wt">{{ wt }}</option>
-          </select>
+          <div class="filter-select-slot wide">
+            <AppSelect
+              v-model="selectedType"
+              :options="typeFilterOptions"
+              size="sm"
+              aria-label="Kelime Türü Filtresi"
+            />
+          </div>
 
-          <select v-model="selectedDifficulty" class="form-input filter-select">
-            <option value="">Tüm Seviyeler</option>
-            <option value="1">Seviye 1 - Temel</option>
-            <option value="2">Seviye 2 - Orta Akademik</option>
-            <option value="3">Seviye 3 - İleri YÖKDİL / YDS</option>
-          </select>
+          <div class="filter-select-slot">
+            <AppSelect
+              v-model="selectedDifficulty"
+              :options="difficultyFilterOptions"
+              size="sm"
+              aria-label="Zorluk Seviyesi Filtresi"
+            />
+          </div>
 
           <button
             type="button"
-            class="btn fav-toggle-btn"
+            class="filter-chip-btn"
             :class="{ active: onlyFavorites }"
             @click="onlyFavorites = !onlyFavorites"
           >
-            <AppIcon :name="onlyFavorites ? 'star-filled' : 'star'" :size="14" />
+            <AppIcon :name="onlyFavorites ? 'star-filled' : 'star'" :size="13" class="chip-ic-fav" />
             <span>Favoriler</span>
           </button>
 
           <button
             type="button"
-            class="btn fav-toggle-btn learned-toggle-btn"
+            class="filter-chip-btn"
             :class="{ active: onlyLearned }"
             @click="onlyLearned = !onlyLearned"
           >
-            <AppIcon name="check-circle" :size="14" />
+            <AppIcon name="check-circle" :size="13" class="chip-ic-ok" />
             <span>Öğrenilenler</span>
           </button>
 
@@ -412,11 +458,9 @@ async function handleJsonImport() {
       <div v-else-if="viewMode === 'cards'" class="words-grid">
         <div v-for="word in filteredWords" :key="word.id" class="word-card glass-card">
           <div class="card-header">
-            <span
-              class="section-badge"
-              :style="{ background: word.section_color + '1c', borderColor: word.section_color + '44' }"
-            >
-              {{ cleanSectionName(word.section_name) }}
+            <span class="section-badge">
+              <span class="sec-dot" :style="{ background: word.section_color || '#64748b' }"></span>
+              <span>{{ cleanSectionName(word.section_name) }}</span>
             </span>
             <div class="card-top-right">
               <span v-if="(word.wrong_count || 0) >= 2 && !isWordLearned(word)" class="weak-badge">
@@ -511,14 +555,15 @@ async function handleJsonImport() {
                   <AppIcon :name="word.is_favorite === 1 ? 'star-filled' : 'star'" :size="15" />
                 </button>
               </td>
-              <td class="font-bold text-accent">{{ word.english }}</td>
+              <td class="table-en-cell">{{ word.english }}</td>
               <td>{{ word.turkish }}</td>
               <td><span class="type-badge mini">{{ word.word_type || 'Genel' }}</span></td>
               <td class="text-secondary">{{ word.synonyms || '—' }}</td>
               <td class="example-cell">{{ word.example ? `"${word.example}"` : '—' }}</td>
               <td>
-                <span class="section-badge mini" :style="{ background: word.section_color + '1c' }">
-                  {{ cleanSectionName(word.section_name) }}
+                <span class="section-badge mini">
+                  <span class="sec-dot" :style="{ background: word.section_color || '#64748b' }"></span>
+                  <span>{{ cleanSectionName(word.section_name) }}</span>
                 </span>
               </td>
               <td>
@@ -558,136 +603,70 @@ async function handleJsonImport() {
       </div>
     </div>
 
-    <!-- Edit Modal -->
-    <Teleport to="body">
-      <div v-if="showEditModal && editingWord" class="modal-overlay" @click.self="showEditModal = false">
-        <div class="modal editor-modal glass-card">
-          <div class="modal-header-row">
-            <div>
-              <span class="modal-eyebrow">Kelime Güncelleme</span>
-              <h2>Kelime Kartını Düzenle</h2>
-            </div>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showEditModal = false">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-          <form @submit.prevent="saveEdit" class="modal-form">
-            <div class="editor-section">
-              <span class="editor-section-title">Temel Bilgiler</span>
-              <div class="form-row">
-                <div class="form-group flex-1">
-                  <label>İngilizce İfade *</label>
-                  <input v-model="editingWord.english" class="form-input" required />
-                </div>
-                <div class="form-group flex-1">
-                  <label>Türkçe Karşılık *</label>
-                  <input v-model="editingWord.turkish" class="form-input" required />
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group flex-1">
-                  <label>Kelime / Bağlaç Türü</label>
-                  <select v-model="editingWord.word_type" class="form-input">
-                    <option v-for="wt in wordTypes" :key="wt" :value="wt">{{ wt }}</option>
-                  </select>
-                </div>
-                <div class="form-group flex-1">
-                  <label>Zorluk Düzeyi</label>
-                  <div class="diff-seg">
-                    <button
-                      v-for="opt in difficultyOptions"
-                      :key="opt.value"
-                      type="button"
-                      class="diff-seg-btn"
-                      :class="{ active: editingWord.difficulty === opt.value }"
-                      @click="editingWord.difficulty = opt.value"
-                    >
-                      {{ opt.label }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="editor-section">
-              <span class="editor-section-title">Sınav Bağlamı ve Notlar</span>
-              <div class="form-group">
-                <label>Eş Anlamlılar</label>
-                <input v-model="editingWord.synonyms" class="form-input" placeholder="Örn: however, yet, even so" />
-              </div>
-
-              <div class="form-group">
-                <label>Örnek Cümle</label>
-                <textarea v-model="editingWord.example" class="form-input" rows="2"></textarea>
-              </div>
-
-              <div class="form-group">
-                <label>Notlar</label>
-                <input v-model="editingWord.notes" class="form-input" placeholder="Ek hatırlatıcı not..." />
-              </div>
-            </div>
-
-            <p v-if="editError" class="error-msg" role="alert">{{ editError }}</p>
-
-            <div class="modal-actions">
-              <button type="button" class="btn btn-ghost" @click="showEditModal = false">İptal</button>
-              <button type="submit" class="btn btn-primary" :disabled="savingEdit">
-                {{ savingEdit ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet' }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </Teleport>
+    <!-- Edit Word Studio Modal -->
+    <WordEditorModal
+      :open="showEditModal && !!editingWord"
+      mode="edit"
+      :initial-data="editingWord || {}"
+      :saving="savingEdit"
+      :error-message="editError"
+      @close="showEditModal = false"
+      @submit="saveEdit"
+    />
 
     <!-- JSON Import Modal -->
     <Teleport to="body">
       <div v-if="showImportModal" class="modal-overlay" @click.self="showImportModal = false">
-        <div class="modal glass-card">
-          <div class="modal-header-row">
-            <h2>Toplu Kelime İçe Aktar (JSON)</h2>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showImportModal = false">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-          <p class="modal-desc">
-            Daha önce dışa aktardığınız veya hazırladığınız JSON kelime listesini aşağıdaki alana yapıştırın. Mevcut kelimeler otomatik atlanır.
-          </p>
+        <div class="modal-frame" role="dialog" aria-modal="true">
+          <div class="modal">
+            <div class="modal-header-row">
+              <div>
+                <span class="modal-eyebrow">TOPLU VERİ AKTARIMI</span>
+                <h2>Toplu Kelime İçe Aktar (JSON)</h2>
+              </div>
+              <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showImportModal = false">
+                <AppIcon name="x" :size="17" />
+              </button>
+            </div>
+            <p class="modal-desc">
+              Daha önce dışa aktardığınız veya hazırladığınız JSON kelime listesini aşağıdaki alana yapıştırın. Mevcut kelimeler otomatik atlanır.
+            </p>
 
-          <div class="form-group" style="margin-bottom: 1rem;">
-            <label>Hedef Bölüm</label>
-            <select v-model="importTargetSection" class="form-input">
-              <option v-for="sec in vocab.sections" :key="sec.id" :value="sec.id">
-                {{ cleanSectionName(sec.name) }}
-              </option>
-            </select>
-          </div>
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label>Hedef Bölüm</label>
+              <AppSelect
+                v-model="importTargetSection"
+                :options="importSectionOptions"
+                placeholder="Bölüm seçin"
+                aria-label="Hedef Bölüm"
+              />
+            </div>
 
-          <div class="form-group">
-            <label>JSON Verisi</label>
-            <textarea
-              v-model="importJsonText"
-              class="form-input code-area"
-              rows="6"
-              placeholder='[{"english":"nevertheless","turkish":"buna rağmen","word_type":"Bağlaç (Zıtlık)","synonyms":"however"}]'
-            ></textarea>
-          </div>
+            <div class="form-group">
+              <label>JSON Verisi</label>
+              <textarea
+                v-model="importJsonText"
+                class="form-input code-area"
+                rows="6"
+                placeholder='[{"english":"nevertheless","turkish":"buna rağmen","word_type":"Bağlaç (Zıtlık)","synonyms":"however"}]'
+              ></textarea>
+            </div>
 
-          <div v-if="importStatus" class="import-status" :class="{ error: importStatus.includes('Hata') }">
-            {{ importStatus }}
-          </div>
+            <div v-if="importStatus" class="import-status" :class="{ error: importStatus.includes('Hata') }">
+              {{ importStatus }}
+            </div>
 
-          <div class="modal-actions">
-            <button type="button" class="btn btn-ghost" @click="showImportModal = false">İptal</button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="!importJsonText || !importTargetSection"
-              @click="handleJsonImport"
-            >
-              Toplu Ekle
-            </button>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-ghost" @click="showImportModal = false">Vazgeç</button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                :disabled="!importJsonText || !importTargetSection"
+                @click="handleJsonImport"
+              >
+                Toplu Ekle
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -696,37 +675,43 @@ async function handleJsonImport() {
     <!-- Move Word Modal -->
     <Teleport to="body">
       <div v-if="movingWord" class="modal-overlay" @click.self="movingWord = null">
-        <div class="modal glass-card">
-          <div class="modal-header-row">
-            <h2>Kelimeyi Başka Bölüme Taşı</h2>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="movingWord = null">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-          <p class="modal-desc">"<strong>{{ movingWord.english }}</strong>" kelimesini taşımak istediğiniz bölümü seçin.</p>
+        <div class="modal-frame modal-frame-sm" role="dialog" aria-modal="true">
+          <div class="modal">
+            <div class="modal-header-row">
+              <div>
+                <span class="modal-eyebrow">BÖLÜM AKTARIMI</span>
+                <h2>Kelimeyi Başka Bölüme Taşı</h2>
+              </div>
+              <button type="button" class="modal-close-btn" aria-label="Kapat" @click="movingWord = null">
+                <AppIcon name="x" :size="17" />
+              </button>
+            </div>
+            <p class="modal-desc">"<strong>{{ movingWord.english }}</strong>" kelimesini taşımak istediğiniz bölümü seçin.</p>
 
-          <div v-if="movableSections.length > 0" class="form-group" style="margin-top: 1rem;">
-            <label>Hedef Bölüm</label>
-            <select v-model="targetMoveSectionId" class="form-input">
-              <option v-for="sec in movableSections" :key="sec.id" :value="sec.id">
-                {{ cleanSectionName(sec.name) }}
-              </option>
-            </select>
-          </div>
-          <p v-else class="modal-desc" style="margin-top: 0.75rem;">
-            Taşınabilecek başka bir bölüm bulunmuyor.
-          </p>
+            <div v-if="movableSections.length > 0" class="form-group" style="margin-top: 1rem;">
+              <label>Hedef Bölüm</label>
+              <AppSelect
+                v-model="targetMoveSectionId"
+                :options="movableSectionOptions"
+                placeholder="Bölüm seçin"
+                aria-label="Hedef Bölüm"
+              />
+            </div>
+            <p v-else class="modal-desc" style="margin-top: 0.75rem;">
+              Taşınabilecek başka bir bölüm bulunmuyor.
+            </p>
 
-          <div class="modal-actions" style="margin-top: 1.4rem;">
-            <button type="button" class="btn btn-ghost" @click="movingWord = null">İptal</button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="!targetMoveSectionId || movableSections.length === 0 || movingBusy"
-              @click="executeMove"
-            >
-              {{ movingBusy ? 'Taşınıyor...' : 'Taşı' }}
-            </button>
+            <div class="modal-actions" style="margin-top: 1.4rem;">
+              <button type="button" class="btn btn-ghost" @click="movingWord = null">Vazgeç</button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                :disabled="!targetMoveSectionId || movableSections.length === 0 || movingBusy"
+                @click="executeMove"
+              >
+                {{ movingBusy ? 'Taşınıyor...' : 'Taşı' }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -817,40 +802,68 @@ async function handleJsonImport() {
 .filter-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.55rem;
   align-items: center;
 }
 
-.filter-select {
-  padding: 0.48rem 0.85rem;
-  font-size: 0.85rem;
+.filter-select-slot {
+  min-width: 170px;
+  flex: 0 1 195px;
 }
 
-.fav-toggle-btn {
-  background: transparent;
+.filter-select-slot.wide {
+  min-width: 195px;
+  flex: 0 1 225px;
+}
+
+.filter-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
+  background: var(--input-bg);
   color: var(--text-secondary);
   font-size: 0.84rem;
-  padding: 0.48rem 0.9rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
 }
 
-.fav-toggle-btn.active {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.45);
-  color: var(--warning);
+.filter-chip-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
 }
 
-.learned-toggle-btn.active {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.45);
-  color: var(--success);
+.filter-chip-btn.active {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.25);
+}
+
+.filter-chip-btn:not(.active) .chip-ic-fav {
+  color: var(--text-muted);
+}
+
+.filter-chip-btn.active .chip-ic-fav {
+  color: #fbbf24;
+}
+
+.filter-chip-btn:not(.active) .chip-ic-ok {
+  color: var(--text-muted);
+}
+
+.filter-chip-btn.active .chip-ic-ok {
+  color: #34d399;
 }
 
 .view-toggle {
   margin-left: auto;
   display: flex;
   gap: 2px;
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--bg-primary);
   padding: 3px;
   border-radius: 9px;
   border: 1px solid var(--border);
@@ -868,8 +881,9 @@ async function handleJsonImport() {
 }
 
 .toggle-item.active {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
 }
 
 .words-grid {
@@ -895,17 +909,28 @@ async function handleJsonImport() {
 }
 
 .section-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
   font-size: 0.74rem;
   font-weight: 600;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  color: var(--text-primary);
+  padding: 0.2rem 0.62rem;
+  border-radius: 7px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.sec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .section-badge.mini {
   font-size: 0.72rem;
-  padding: 0.15rem 0.5rem;
+  padding: 0.16rem 0.5rem;
 }
 
 .card-top-right {
@@ -961,9 +986,11 @@ async function handleJsonImport() {
 }
 
 .word-en {
-  font-size: 1.18rem;
-  font-weight: 800;
-  color: var(--accent);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
 }
 
 .word-tr {
@@ -1097,12 +1124,11 @@ async function handleJsonImport() {
   color: var(--text-secondary);
 }
 
-.font-bold {
-  font-weight: 700;
-}
-
-.text-accent {
-  color: var(--accent);
+.table-en-cell {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .text-secondary {
@@ -1118,8 +1144,9 @@ async function handleJsonImport() {
   width: 52px;
   height: 52px;
   border-radius: 13px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1146,33 +1173,56 @@ async function handleJsonImport() {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(2, 6, 23, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(6, 9, 15, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 1.25rem;
+}
+
+.modal-frame {
+  width: 100%;
+  max-width: 580px;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    0 28px 70px -16px rgba(0, 0, 0, 0.6),
+    0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.modal-frame-sm {
+  max-width: 500px;
+}
+
+[data-theme="light"] .modal-frame {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 28px 64px -16px rgba(15, 23, 42, 0.24),
+    0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 .modal {
   width: 100%;
-  max-width: 560px;
-  padding: 1.85rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 1.65rem 1.75rem;
   max-height: 90vh;
   overflow-y: auto;
 }
 
-.editor-modal {
-  max-width: 620px;
-}
-
 .modal-eyebrow {
   display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
   margin-bottom: 0.2rem;
 }
 
@@ -1181,7 +1231,7 @@ async function handleJsonImport() {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1.05rem;
 }
 
 .modal h2 {
@@ -1190,80 +1240,26 @@ async function handleJsonImport() {
 }
 
 .modal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--text-muted);
-  padding: 0.3rem;
-  border-radius: 8px;
+  color: var(--text-secondary);
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
 }
 
 .modal-close-btn:hover {
   color: var(--text-primary);
-  background: var(--accent-soft);
-}
-
-.modal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-}
-
-.editor-section {
-  padding: 1.1rem;
-  border-radius: 11px;
-  background: rgba(148, 163, 184, 0.05);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.95rem;
-}
-
-.editor-section-title {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.diff-seg {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 3px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: rgba(148, 163, 184, 0.06);
-}
-
-.diff-seg-btn {
-  padding: 0.45rem 0.35rem;
-  border-radius: 6px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: transparent;
-  transition: all 0.2s ease;
-}
-
-.diff-seg-btn.active {
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.form-row {
-  display: flex;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-}
-
-.flex-1 {
-  flex: 1;
-  min-width: 210px;
+  border-color: var(--border-strong);
+  background: var(--bg-primary);
 }
 
 .code-area {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.84rem;
 }
 
@@ -1294,7 +1290,9 @@ async function handleJsonImport() {
   display: flex;
   gap: 0.65rem;
   justify-content: flex-end;
-  margin-top: 0.5rem;
+  padding-top: 1rem;
+  margin-top: 1.15rem;
+  border-top: 1px solid var(--border);
 }
 
 @media (max-width: 768px) {
@@ -1318,6 +1316,12 @@ async function handleJsonImport() {
   .filter-controls {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .filter-select-slot,
+  .filter-select-slot.wide {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .view-toggle {

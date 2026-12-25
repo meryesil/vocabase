@@ -94,6 +94,36 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = updated
   }
 
+  async function changePassword(currentPassword, newPassword) {
+    return api('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+  }
+
+  async function changeEmail(newEmail, currentPassword) {
+    const data = await api('/auth/change-email', {
+      method: 'POST',
+      body: JSON.stringify({ newEmail, currentPassword }),
+    })
+    if (data.token) {
+      token.value = data.token
+      localStorage.setItem('vocabase_token', data.token)
+    }
+    if (data.user) {
+      user.value = data.user
+    }
+    return data.user
+  }
+
+  async function deleteAccount(currentPassword) {
+    await api('/auth/me', {
+      method: 'DELETE',
+      body: JSON.stringify({ currentPassword }),
+    })
+    logout()
+  }
+
   function logout() {
     token.value = null
     user.value = null
@@ -115,6 +145,9 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     updateProfile,
+    changePassword,
+    changeEmail,
+    deleteAccount,
     fetchMe,
   }
 })

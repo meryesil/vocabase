@@ -3,10 +3,13 @@ import { useAuthStore } from '@/stores/auth.js'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior() {
+    return { top: 0 }
+  },
   routes: [
     { path: '/', name: 'landing', component: () => import('@/views/LandingView.vue') },
-    { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
-    { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue') },
+    { path: '/login', name: 'login', component: () => import('@/views/AuthView.vue') },
+    { path: '/register', name: 'register', component: () => import('@/views/AuthView.vue') },
     {
       path: '/onboarding',
       name: 'onboarding',
@@ -35,6 +38,12 @@ const router = createRouter({
       path: '/quiz',
       name: 'quiz',
       component: () => import('@/views/QuizView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: () => import('@/views/ProfileView.vue'),
       meta: { requiresAuth: true },
     },
     {

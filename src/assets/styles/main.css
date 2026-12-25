@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
 *,
 *::before,
@@ -9,45 +9,88 @@
 }
 
 :root {
-  --bg-primary: #0d1017;
-  --bg-elevated: #141923;
-  --bg-card: #141923;
-  --bg-card-hover: #19202d;
-  --input-bg: #0f131c;
-  --border: #232b3a;
-  --border-strong: #323d52;
-  --text-primary: #f1f5f9;
-  --text-secondary: #9aa5b8;
-  --text-muted: #6e7b91;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.12);
-  --accent-glow: rgba(59, 130, 246, 0.18);
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --bg-primary: #090b10;
+  --bg-elevated: #0f131b;
+  --bg-card: #121722;
+  --bg-card-hover: #171d2b;
+  --input-bg: #0c1018;
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.26);
+  --text-primary: #f4f6fa;
+  --text-secondary: #98a4b8;
+  --text-muted: #647187;
+  --accent: #60a5fa;
+  --accent-hover: #3b82f6;
+  --accent-soft: rgba(96, 165, 250, 0.12);
+  --accent-glow: rgba(96, 165, 250, 0.22);
   --success: #10b981;
-  --error: #ef4444;
-  --warning: #f59e0b;
-  --radius: 10px;
-  --radius-sm: 8px;
+  --error: #f87171;
+  --warning: #fbbf24;
+  --radius: 12px;
+  --radius-sm: 9px;
+
+  /* Luxury Satin Pearl Primary Button (Dark Theme) */
+  --btn-primary-bg: linear-gradient(180deg, #ffffff 0%, #e6ebf5 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
+  --btn-primary-text: #0b0f19;
+  --btn-primary-border: rgba(255, 255, 255, 0.85);
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 8px 22px -6px rgba(255, 255, 255, 0.22);
+  --btn-primary-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 4px rgba(0, 0, 0, 0.5),
+    0 12px 28px -6px rgba(255, 255, 255, 0.3);
+
+  --card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 28px -12px rgba(0, 0, 0, 0.55);
 }
 
 [data-theme="light"] {
-  --bg-primary: #f8fafc;
+  --bg-primary: #f7f8fa;
   --bg-elevated: #ffffff;
   --bg-card: #ffffff;
   --bg-card-hover: #ffffff;
-  --input-bg: #ffffff;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --input-bg: #fcfcfd;
+  --border: #e4e8f0;
+  --border-strong: #cdd5e3;
+  --text-primary: #0c1220;
+  --text-secondary: #4b5568;
+  --text-muted: #76839a;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.08);
-  --accent-glow: rgba(37, 99, 235, 0.14);
+  --accent-glow: rgba(37, 99, 235, 0.16);
   --success: #059669;
   --error: #dc2626;
   --warning: #d97706;
+
+  /* Luxury Obsidian Ink Primary Button (Light Theme) */
+  --btn-primary-bg: linear-gradient(180deg, #1e293b 0%, #0b1120 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #273549 0%, #111a2e 100%);
+  --btn-primary-text: #ffffff;
+  --btn-primary-border: #0b1120;
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(15, 23, 42, 0.24),
+    0 8px 20px -6px rgba(15, 23, 42, 0.32);
+  --btn-primary-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 2px 5px rgba(15, 23, 42, 0.26),
+    0 12px 26px -6px rgba(15, 23, 42, 0.42);
+
+  --card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 26px -12px rgba(15, 23, 42, 0.08);
 }
 
 html {
@@ -56,7 +99,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.6;
@@ -70,12 +113,18 @@ h1,
 h2,
 h3,
 h4 {
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  letter-spacing: -0.024em;
 }
 
 a {
   color: var(--accent);
   text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+a:hover {
+  color: var(--accent-hover);
 }
 
 button {
@@ -90,7 +139,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--border-strong);
   outline-offset: 2px;
 }
 
@@ -118,69 +167,90 @@ select {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: var(--card-shadow);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .glass-card:hover {
   border-color: var(--border-strong);
 }
 
-[data-theme="light"] .glass-card {
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-
+/* Flagship Tactile Buttons */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  padding: 0.625rem 1.2rem;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
   border-radius: var(--radius-sm);
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: 0.8875rem;
+  letter-spacing: -0.01em;
   line-height: 1.25;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.988);
 }
 
 .btn-sm {
-  padding: 0.45rem 0.85rem;
+  padding: 0.48rem 0.92rem;
   font-size: 0.825rem;
+  border-radius: 8px;
 }
 
 .btn-lg {
-  padding: 0.78rem 1.6rem;
+  padding: 0.84rem 1.65rem;
   font-size: 0.9375rem;
+  border-radius: 10px;
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--btn-primary-border);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--btn-primary-bg-hover);
+  box-shadow: var(--btn-primary-shadow-hover);
+  transform: translateY(-1px);
+  color: var(--btn-primary-text);
 }
 
 .btn-primary:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--text-secondary);
+  background: var(--bg-card);
+  color: var(--text-primary);
   border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .btn-ghost:hover:not(:disabled) {
   background: var(--bg-card-hover);
   border-color: var(--border-strong);
-  color: var(--text-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.14);
 }
 
 .btn-ghost:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+  transform: none;
 }
 
 .btn-danger {
@@ -196,35 +266,40 @@ select {
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.42rem;
 }
 
 .form-group label {
-  font-size: 0.84rem;
+  font-size: 0.825rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .form-input {
-  padding: 0.68rem 0.9rem;
+  padding: 0.72rem 0.95rem;
   background: var(--input-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: 0.9375rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.form-input:hover:not(:focus):not(:disabled) {
+  border-color: var(--border-strong);
 }
 
 .form-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.16), inset 0 1px 1px rgba(15, 23, 42, 0.03);
 }
 
 .form-input::placeholder {
   color: var(--text-muted);
 }
 
-/* Fix Chrome/Edge harsh white autofill background on dark inputs */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
@@ -245,9 +320,9 @@ select optgroup {
 
 .error-msg {
   color: var(--error);
-  font-size: 0.86rem;
+  font-size: 0.855rem;
   font-weight: 500;
-  padding: 0.65rem 0.85rem;
+  padding: 0.68rem 0.88rem;
   border-radius: var(--radius-sm);
   background: rgba(239, 68, 68, 0.09);
   border: 1px solid rgba(239, 68, 68, 0.28);

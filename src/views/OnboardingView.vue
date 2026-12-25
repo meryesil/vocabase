@@ -549,9 +549,9 @@ async function saveProfile() {
 }
 
 .step-item.active .step-num {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
 }
 
 .step-item.done .step-num {
@@ -617,9 +617,9 @@ async function saveProfile() {
 
 .exam-card.selected,
 .field-card.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 1px var(--text-primary);
 }
 
 .exam-card-top,
@@ -650,9 +650,9 @@ async function saveProfile() {
 
 .exam-icon-wrap.active,
 .field-icon-wrap.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
 }
 
 .check-indicator {
@@ -663,7 +663,7 @@ async function saveProfile() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--btn-primary-text);
 }
 
 .check-indicator.small {
@@ -672,8 +672,8 @@ async function saveProfile() {
 }
 
 .check-indicator.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
 }
 
 .exam-card h3 {
@@ -813,13 +813,13 @@ async function saveProfile() {
 }
 
 .preset-chip.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--btn-primary-border);
+  background: var(--btn-primary-bg);
 }
 
 .preset-chip.active strong,
 .preset-chip.active span {
-  color: var(--accent);
+  color: var(--btn-primary-text);
 }
 
 .binary-grid {
@@ -846,8 +846,9 @@ async function saveProfile() {
 }
 
 .binary-card.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 1px var(--text-primary);
 }
 
 .binary-title {
@@ -889,8 +890,8 @@ async function saveProfile() {
 }
 
 .seg-btn.active {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .metrics-row {

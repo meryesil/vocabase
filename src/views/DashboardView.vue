@@ -22,14 +22,15 @@ const auth = useAuthStore()
 const vocab = useVocabularyStore()
 
 const showModal = ref(false)
+const editingSectionId = ref(null)
 const showStarterModal = ref(false)
 const importingPackId = ref(null)
 const creatingSection = ref(false)
 const toast = ref({ message: '', type: 'success' })
 let toastTimer = null
 
-const newSection = ref({ name: '', description: '', icon: 'book', color: '#6366f1' })
-const colors = ['#6366f1', '#4f46e5', '#0284c7', '#0d9488', '#059669', '#d97706', '#dc2626', '#7c3aed']
+const newSection = ref({ name: '', description: '', icon: 'book', color: '#2563eb' })
+const colors = ['#2563eb', '#4f46e5', '#0284c7', '#0d9488', '#059669', '#d97706', '#dc2626', '#7c3aed']
 
 const userExamGoal = computed(() => normalizeExamGoal(auth.user?.exam_goal || auth.user?.examGoal))
 const userExamField = computed(() => normalizeYokdilField(auth.user?.exam_field))
@@ -37,11 +38,11 @@ const userExamLabel = computed(() => getExamLabel(userExamGoal.value))
 const userFieldLabel = computed(() => getYokdilFieldLabel(userExamField.value))
 const recommendedPackId = computed(() => getRecommendedPackId(userExamGoal.value, userExamField.value))
 
-const fullExamBadgeText = computed(() => {
-  if (userExamGoal.value === 'yokdil' && userFieldLabel.value) {
-    return `${userExamLabel.value} · ${userFieldLabel.value}`
-  }
-  return `${userExamLabel.value} Hedefi`
+const learnedPercent = computed(() => {
+  const total = vocab.stats?.totalWords || 0
+  const learned = vocab.stats?.learned || 0
+  if (!total) return 0
+  return Math.min(100, Math.round((learned / total) * 100))
 })
 
 const sortedStarterPacks = computed(() => {
@@ -150,17 +151,41 @@ onMounted(async () => {
   ])
 })
 
-async function createSection() {
+function openCreateSectionModal() {
+  editingSectionId.value = null
+  newSection.value = { name: '', description: '', icon: 'book', color: '#2563eb' }
+  showModal.value = true
+}
+
+function openEditSectionModal(section) {
+  editingSectionId.value = section.id
+  newSection.value = {
+    name: cleanSectionName(section.name),
+    description: section.description || '',
+    icon: resolveSectionIcon(section.icon),
+    color: section.color || '#2563eb',
+  }
+  showModal.value = true
+}
+
+async function saveSection() {
   if (!newSection.value.name.trim() || creatingSection.value) return
   creatingSection.value = true
   try {
-    const created = await vocab.createSection(newSection.value)
-    showModal.value = false
-    newSection.value = { name: '', description: '', icon: 'book', color: '#6366f1' }
-    await vocab.fetchStats()
-    showToast(`"${cleanSectionName(created.name)}" bölümü oluşturuldu.`)
+    if (editingSectionId.value) {
+      const updated = await vocab.updateSection(editingSectionId.value, newSection.value)
+      showModal.value = false
+      editingSectionId.value = null
+      showToast(`"${cleanSectionName(updated.name)}" bölümü güncellendi.`)
+    } else {
+      const created = await vocab.createSection(newSection.value)
+      showModal.value = false
+      await vocab.fetchStats()
+      showToast(`"${cleanSectionName(created.name)}" bölümü oluşturuldu.`)
+    }
+    newSection.value = { name: '', description: '', icon: 'book', color: '#2563eb' }
   } catch (err) {
-    showToast(err.message || 'Bölüm oluşturulamadı.', 'error')
+    showToast(err.message || 'Bölüm kaydedilemedi.', 'error')
   } finally {
     creatingSection.value = false
   }
@@ -206,20 +231,27 @@ async function removeSection(id) {
     </Transition>
 
     <div class="container dashboard-content">
+      <!-- Editorial Header -->
       <header class="dash-header">
-        <div>
-          <h1>Merhaba, {{ auth.user?.display_name }}</h1>
-          <p class="dash-sub">
-            <RouterLink to="/onboarding" class="exam-badge clickable-badge" title="Sınav Profilini Düzenle">
-              <AppIcon name="graduation" :size="14" />
-              <span>{{ fullExamBadgeText }}</span>
-              <span v-if="auth.user?.target_score" class="badge-divider">·</span>
-              <span v-if="auth.user?.target_score">Hedef {{ formatScore(auth.user.target_score) }}</span>
+        <div class="dash-title-col">
+          <div class="dash-meta-line">
+            <span class="meta-strong">{{ userExamLabel }}</span>
+            <template v-if="userExamGoal === 'yokdil' && userFieldLabel">
+              <span class="meta-sep">/</span>
+              <span>{{ userFieldLabel }}</span>
+            </template>
+            <template v-if="auth.user?.target_score">
+              <span class="meta-sep">·</span>
+              <span class="meta-mono">Hedef {{ formatScore(auth.user.target_score) }} Puan</span>
+            </template>
+            <RouterLink to="/profile" class="meta-edit-link">
               <AppIcon name="edit" :size="12" />
+              <span>Düzenle</span>
             </RouterLink>
-            <span>Akademik kelime defteriniz ve ölçme çalışma paneliniz hazır.</span>
-          </p>
+          </div>
+          <h1>Merhaba, {{ auth.user?.display_name }}</h1>
         </div>
+
         <div class="header-actions">
           <button type="button" class="btn btn-primary" @click="router.push('/quiz')">
             <AppIcon name="target" :size="16" />
@@ -229,73 +261,114 @@ async function removeSection(id) {
             <AppIcon name="book-open" :size="16" />
             <span>Tüm Defterim</span>
           </button>
-          <button type="button" class="btn btn-ghost" @click="showModal = true">
+          <button type="button" class="btn btn-ghost" @click="openCreateSectionModal">
             <AppIcon name="plus" :size="16" />
             <span>Yeni Bölüm</span>
           </button>
         </div>
       </header>
 
-      <!-- Progress Summary & Next Exam Countdown -->
-      <div v-if="vocab.stats" class="gamify-strip glass-card">
-        <div
-          class="strip-item strip-start clickable-strip"
+      <!-- Flagship 3-Card Bento KPI Row -->
+      <div v-if="vocab.stats" class="bento-kpi-row">
+        <!-- Card 1: Learned Progress -->
+        <button
+          type="button"
+          class="kpi-card glass-card clickable-kpi"
           @click="router.push('/words?learned=1')"
           title="Öğrenilen kelimeleri görüntüle"
         >
-          <div class="strip-icon icon-accent">
-            <AppIcon name="check-circle" :size="20" />
+          <div class="kpi-top">
+            <span class="kpi-label">ÖĞRENİLEN KELİME</span>
+            <AppIcon name="arrow-right" :size="14" class="kpi-arrow" />
           </div>
-          <div class="strip-text">
-            <span class="strip-val">
-              {{ vocab.stats.learned || 0 }}
-              <span class="val-sub">/ {{ vocab.stats.totalWords || 0 }}</span>
-            </span>
-            <span class="strip-lbl">Öğrenilen Kelime</span>
+          <div class="kpi-main-val">
+            <span class="kpi-num">{{ vocab.stats.learned || 0 }}</span>
+            <span class="kpi-denom">/ {{ vocab.stats.totalWords || 0 }}</span>
           </div>
-        </div>
-
-        <div class="strip-item strip-center countdown-item" v-if="nextExam">
-          <div class="strip-icon icon-timer">
-            <AppIcon name="clock" :size="20" />
-          </div>
-          <div class="strip-text">
-            <div class="countdown-display">
-              <div class="cd-box">
-                <span class="cd-num">{{ countdown.days }}</span>
-                <span class="cd-lbl">Gün</span>
-              </div>
-              <span class="cd-sep">:</span>
-              <div class="cd-box">
-                <span class="cd-num">{{ countdown.hours.toString().padStart(2, '0') }}</span>
-                <span class="cd-lbl">Saat</span>
-              </div>
-              <span class="cd-sep">:</span>
-              <div class="cd-box">
-                <span class="cd-num">{{ countdown.mins.toString().padStart(2, '0') }}</span>
-                <span class="cd-lbl">Dk</span>
-              </div>
-              <span class="cd-sep">:</span>
-              <div class="cd-box">
-                <span class="cd-num">{{ countdown.secs.toString().padStart(2, '0') }}</span>
-                <span class="cd-lbl">Sn</span>
-              </div>
+          <div class="kpi-progress">
+            <div class="kpi-bar-track">
+              <div class="kpi-bar-fill" :style="{ width: `${learnedPercent}%` }"></div>
             </div>
-            <span class="strip-lbl countdown-sub">
-              <strong>{{ nextExam.label }}</strong> · {{ nextExam.formattedDate }}
-              <span v-if="nextExam.estimated">(Tahmini)</span>
-            </span>
+            <span class="kpi-foot-note">%{{ learnedPercent }} tamamlandı</span>
+          </div>
+        </button>
+
+        <!-- Card 2: Featured Obsidian Countdown -->
+        <div v-if="nextExam" class="kpi-card countdown-hero-card">
+          <div class="ch-top">
+            <div class="ch-kicker">
+              <span class="live-dot"></span>
+              <span>YAKLAŞAN OTURUM</span>
+            </div>
+            <span class="ch-exam-code">{{ nextExam.label }}</span>
+          </div>
+
+          <div class="ch-clock" aria-label="Sınava kalan süre">
+            <div class="ch-unit">
+              <span class="ch-digits">{{ countdown.days }}</span>
+              <span class="ch-lbl">GÜN</span>
+            </div>
+            <span class="ch-colon">:</span>
+            <div class="ch-unit">
+              <span class="ch-digits">{{ countdown.hours.toString().padStart(2, '0') }}</span>
+              <span class="ch-lbl">SAAT</span>
+            </div>
+            <span class="ch-colon">:</span>
+            <div class="ch-unit">
+              <span class="ch-digits">{{ countdown.mins.toString().padStart(2, '0') }}</span>
+              <span class="ch-lbl">DK</span>
+            </div>
+            <span class="ch-colon">:</span>
+            <div class="ch-unit">
+              <span class="ch-digits">{{ countdown.secs.toString().padStart(2, '0') }}</span>
+              <span class="ch-lbl">SN</span>
+            </div>
+          </div>
+
+          <div class="ch-foot">
+            <AppIcon name="calendar" :size="13" />
+            <span>{{ nextExam.formattedDate }} · 10:15 (TSİ)</span>
+            <span v-if="nextExam.estimated" class="ch-est">(Tahmini)</span>
           </div>
         </div>
 
-        <div class="strip-item strip-end">
-          <div class="strip-icon icon-neutral">
-            <AppIcon name="layers" :size="20" />
+        <!-- Card 3: Structured Study Summary -->
+        <div class="kpi-card glass-card summary-kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">ÇALIŞMA ÖZETİ</span>
+            <AppIcon name="layers" :size="14" class="kpi-muted-ic" />
           </div>
-          <div class="strip-text">
-            <span class="strip-val">{{ vocab.stats.sectionCount || 0 }}</span>
-            <span class="strip-lbl">Defter Bölümü</span>
+
+          <div class="summary-rows">
+            <div class="sum-row">
+              <span class="sum-key">Defter Bölümü</span>
+              <span class="sum-val">{{ vocab.stats.sectionCount || 0 }}</span>
+            </div>
+            <div class="sum-row">
+              <span class="sum-key">Toplam Kelime</span>
+              <span class="sum-val">{{ vocab.stats.totalWords || 0 }}</span>
+            </div>
+            <div v-if="vocab.stats.weakWords > 0" class="sum-row">
+              <span class="sum-key">
+                <span class="warn-dot"></span>
+                <span>Tekrar Gereken</span>
+              </span>
+              <span class="sum-val sum-warn">{{ vocab.stats.weakWords }}</span>
+            </div>
+            <div v-else class="sum-row">
+              <span class="sum-key">Günlük Hedef</span>
+              <span class="sum-val">{{ auth.user?.daily_goal || 15 }} <small class="sum-unit">kelime</small></span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            class="summary-foot-btn"
+            @click="vocab.stats.weakWords > 0 ? router.push('/quiz') : router.push('/words')"
+          >
+            <span>{{ vocab.stats.weakWords > 0 ? 'Tekrar gerekenleri çalış' : 'Tüm defteri yönet' }}</span>
+            <AppIcon name="arrow-right" :size="13" />
+          </button>
         </div>
       </div>
 
@@ -303,10 +376,10 @@ async function removeSection(id) {
       <section v-if="studyProfile" class="profile-panel glass-card">
         <div class="profile-panel-head">
           <div class="profile-title-group">
-            <AppIcon name="award" :size="18" class="panel-accent-icon" />
+            <AppIcon name="award" :size="17" class="panel-accent-icon" />
             <h3>Sınav Hedefi ve Seviye Analizi</h3>
           </div>
-          <RouterLink to="/onboarding" class="btn btn-ghost btn-sm">
+          <RouterLink to="/profile" class="btn btn-ghost btn-sm">
             <AppIcon name="edit" :size="13" />
             <span>Profili Düzenle</span>
           </RouterLink>
@@ -375,7 +448,7 @@ async function removeSection(id) {
       <div class="starter-banner glass-card">
         <div class="banner-left">
           <div class="banner-icon-wrap">
-            <AppIcon name="package" :size="22" />
+            <AppIcon name="package" :size="20" />
           </div>
           <div class="banner-info">
             <h3>
@@ -399,7 +472,7 @@ async function removeSection(id) {
       <section class="sections-area">
         <div class="sections-header">
           <h2>Defter Bölümlerim</h2>
-          <button type="button" class="btn btn-ghost btn-sm" @click="showModal = true">
+          <button type="button" class="btn btn-ghost btn-sm" @click="openCreateSectionModal">
             <AppIcon name="plus" :size="14" />
             <span>Bölüm Ekle</span>
           </button>
@@ -409,12 +482,12 @@ async function removeSection(id) {
 
         <div v-else-if="vocab.sections.length === 0" class="empty-state glass-card">
           <div class="empty-icon-wrap">
-            <AppIcon name="folder" :size="28" />
+            <AppIcon name="folder" :size="26" />
           </div>
           <h3>Henüz defter bölümünüz yok</h3>
           <p>Kendi kategorinizi oluşturun veya hazır YÖKDİL &amp; YDS paketlerinden birini defterinize ekleyin.</p>
           <div class="empty-actions">
-            <button type="button" class="btn btn-primary" @click="showModal = true">
+            <button type="button" class="btn btn-primary" @click="openCreateSectionModal">
               <AppIcon name="plus" :size="15" />
               <span>Yeni Bölüm Oluştur</span>
             </button>
@@ -435,19 +508,30 @@ async function removeSection(id) {
             <div class="section-top">
               <div
                 class="section-icon"
-                :style="{ background: section.color + '1c', borderColor: section.color + '44', color: section.color }"
+                :style="{ borderColor: section.color || 'var(--border-strong)' }"
               >
-                <AppIcon :name="resolveSectionIcon(section.icon)" :size="20" />
+                <AppIcon :name="resolveSectionIcon(section.icon)" :size="19" />
               </div>
-              <button
-                type="button"
-                class="delete-btn"
-                title="Bölümü Sil"
-                aria-label="Bölümü Sil"
-                @click.stop="removeSection(section.id)"
-              >
-                <AppIcon name="trash" :size="15" />
-              </button>
+              <div class="section-card-tools">
+                <button
+                  type="button"
+                  class="card-tool-btn"
+                  title="Bölümü Düzenle"
+                  aria-label="Bölümü Düzenle"
+                  @click.stop="openEditSectionModal(section)"
+                >
+                  <AppIcon name="edit" :size="14" />
+                </button>
+                <button
+                  type="button"
+                  class="card-tool-btn delete-btn"
+                  title="Bölümü Sil"
+                  aria-label="Bölümü Sil"
+                  @click.stop="removeSection(section.id)"
+                >
+                  <AppIcon name="trash" :size="14" />
+                </button>
+              </div>
             </div>
             <h3>{{ cleanSectionName(section.name) }}</h3>
             <p v-if="section.description" class="section-desc">{{ section.description }}</p>
@@ -463,134 +547,154 @@ async function removeSection(id) {
       </section>
     </div>
 
-    <!-- Create Section Modal -->
+    <!-- Create Section Studio Modal -->
     <Teleport to="body">
-      <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
-        <div class="modal glass-card">
-          <div class="modal-header-row">
-            <h2>Yeni Bölüm Oluştur</h2>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showModal = false">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-          <form @submit.prevent="createSection" class="modal-form">
-            <div class="form-group">
-              <label for="sec-name">Bölüm Adı</label>
-              <input
-                id="sec-name"
-                v-model="newSection.name"
-                class="form-input"
-                placeholder="Örn: YÖKDİL Bağlaçlar, YDS Akademik Fiiller"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label for="sec-desc">Açıklama (Opsiyonel)</label>
-              <input
-                id="sec-desc"
-                v-model="newSection.description"
-                class="form-input"
-                placeholder="Bu bölümün kapsamını kısaca belirtin"
-              />
-            </div>
-            <div class="form-group">
-              <label>İkon</label>
-              <div class="picker-row">
-                <button
-                  v-for="ic in SECTION_ICON_OPTIONS"
-                  :key="ic.id"
-                  type="button"
-                  class="picker-item"
-                  :class="{ active: newSection.icon === ic.id }"
-                  :title="ic.label"
-                  @click="newSection.icon = ic.id"
-                >
-                  <AppIcon :name="ic.id" :size="18" />
+      <Transition name="fade">
+        <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
+          <div class="modal-frame">
+            <div class="modal">
+              <div class="modal-header-row">
+                <div>
+                  <p class="modal-kicker">{{ editingSectionId ? 'BÖLÜM DÜZENLEME' : 'YENİ KATEGORİ' }}</p>
+                  <h2>{{ editingSectionId ? 'Defter Bölümünü Güncelle' : 'Defter Bölümü Oluştur' }}</h2>
+                </div>
+                <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showModal = false">
+                  <AppIcon name="x" :size="18" />
                 </button>
               </div>
+              <form @submit.prevent="saveSection" class="modal-form">
+                <div class="form-group">
+                  <label for="sec-name">Bölüm Adı</label>
+                  <input
+                    id="sec-name"
+                    v-model="newSection.name"
+                    class="form-input"
+                    placeholder="Örn: YÖKDİL Bağlaçlar, YDS Akademik Fiiller"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="sec-desc">Açıklama (Opsiyonel)</label>
+                  <input
+                    id="sec-desc"
+                    v-model="newSection.description"
+                    class="form-input"
+                    placeholder="Bu bölümün kapsamını kısaca belirtin"
+                  />
+                </div>
+                <div class="form-group">
+                  <label>İkon</label>
+                  <div class="picker-row">
+                    <button
+                      v-for="ic in SECTION_ICON_OPTIONS"
+                      :key="ic.id"
+                      type="button"
+                      class="picker-item"
+                      :class="{ active: newSection.icon === ic.id }"
+                      :title="ic.label"
+                      @click="newSection.icon = ic.id"
+                    >
+                      <AppIcon :name="ic.id" :size="17" />
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Vurgu Rengi</label>
+                  <div class="picker-row">
+                    <button
+                      v-for="c in colors"
+                      :key="c"
+                      type="button"
+                      class="color-item"
+                      :class="{ active: newSection.color === c }"
+                      :style="{ background: c }"
+                      :aria-label="`Renk ${c}`"
+                      @click="newSection.color = c"
+                    ></button>
+                  </div>
+                </div>
+                <div class="modal-actions">
+                  <button type="button" class="btn btn-ghost" @click="showModal = false">İptal</button>
+                  <button type="submit" class="btn btn-primary" :disabled="creatingSection">
+                    {{
+                      creatingSection
+                        ? 'Kaydediliyor...'
+                        : editingSectionId
+                          ? 'Değişiklikleri Kaydet'
+                          : 'Bölümü Oluştur'
+                    }}
+                  </button>
+                </div>
+              </form>
             </div>
-            <div class="form-group">
-              <label>Vurgu Rengi</label>
-              <div class="picker-row">
-                <button
-                  v-for="c in colors"
-                  :key="c"
-                  type="button"
-                  class="color-item"
-                  :class="{ active: newSection.color === c }"
-                  :style="{ background: c }"
-                  :aria-label="`Renk ${c}`"
-                  @click="newSection.color = c"
-                ></button>
-              </div>
-            </div>
-            <div class="modal-actions">
-              <button type="button" class="btn btn-ghost" @click="showModal = false">İptal</button>
-              <button type="submit" class="btn btn-primary" :disabled="creatingSection">
-                {{ creatingSection ? 'Oluşturuluyor...' : 'Oluştur' }}
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
 
     <!-- Starter Packs Modal -->
     <Teleport to="body">
-      <div v-if="showStarterModal" class="modal-overlay" @click.self="showStarterModal = false">
-        <div class="modal starter-modal glass-card">
-          <div class="modal-header-row">
-            <h2>Hazır {{ userExamLabel }} Kelime Paketleri</h2>
-            <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showStarterModal = false">
-              <AppIcon name="x" :size="18" />
-            </button>
-          </div>
-          <p class="modal-sub">
-            Aşağıdaki YÖKDİL ve YDS odaklı kelime paketlerinden dilediğinizi tek tıkla defterinize yeni bir bölüm olarak ekleyebilirsiniz.
-          </p>
-
-          <div class="packs-list">
-            <div
-              v-for="pack in sortedStarterPacks"
-              :key="pack.id"
-              class="pack-card glass-card"
-              :class="{ recommended: pack.id === recommendedPackId }"
-            >
-              <div class="pack-top">
-                <div
-                  class="pack-icon"
-                  :style="{ background: pack.color + '1c', color: pack.color, borderColor: pack.color + '44' }"
-                >
-                  <AppIcon :name="resolveSectionIcon(pack.icon)" :size="20" />
+      <Transition name="fade">
+        <div v-if="showStarterModal" class="modal-overlay" @click.self="showStarterModal = false">
+          <div class="modal-frame starter-frame">
+            <div class="modal starter-modal">
+              <div class="modal-header-row">
+                <div>
+                  <p class="modal-kicker">HAZIR ARŞİV</p>
+                  <h2>{{ userExamLabel }} Kelime Paketleri</h2>
                 </div>
-                <div class="pack-details">
-                  <div class="pack-title-row">
-                    <h4>{{ pack.name }}</h4>
-                    <span v-if="pack.id === recommendedPackId" class="rec-pill">Alanınıza Önerilen</span>
+                <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showStarterModal = false">
+                  <AppIcon name="x" :size="18" />
+                </button>
+              </div>
+              <p class="modal-sub">
+                Aşağıdaki YÖKDİL ve YDS odaklı kelime paketlerinden dilediğinizi tek tıkla defterinize yeni bir bölüm olarak ekleyebilirsiniz.
+              </p>
+
+              <div class="packs-list">
+                <div
+                  v-for="pack in sortedStarterPacks"
+                  :key="pack.id"
+                  class="pack-card glass-card"
+                  :class="{ recommended: pack.id === recommendedPackId }"
+                >
+                  <div class="pack-top">
+                    <div
+                      class="pack-icon"
+                      :style="{ borderColor: pack.color || 'var(--border-strong)' }"
+                    >
+                      <AppIcon :name="resolveSectionIcon(pack.icon)" :size="19" />
+                    </div>
+                    <div class="pack-details">
+                      <div class="pack-title-row">
+                        <h4>{{ pack.name }}</h4>
+                        <span v-if="pack.id === recommendedPackId" class="rec-tag">Alanınıza Önerilen</span>
+                      </div>
+                      <p>{{ pack.description }}</p>
+                    </div>
                   </div>
-                  <p>{{ pack.description }}</p>
+                  <div class="pack-actions">
+                    <span class="pack-badge">{{ pack.words.length }} kelime</span>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      :disabled="importingPackId === pack.id"
+                      @click="handleImportPack(pack.id)"
+                    >
+                      <AppIcon v-if="importingPackId !== pack.id" name="plus" :size="14" />
+                      <span>{{ importingPackId === pack.id ? 'Ekleniyor...' : 'Deftere Ekle' }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div class="pack-actions">
-                <span class="pack-badge">{{ pack.words.length }} kelime</span>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  :disabled="importingPackId === pack.id"
-                  @click="handleImportPack(pack.id)"
-                >
-                  <AppIcon v-if="importingPackId !== pack.id" name="plus" :size="14" />
-                  <span>{{ importingPackId === pack.id ? 'Ekleniyor...' : 'Deftere Ekle' }}</span>
-                </button>
+
+              <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" @click="showStarterModal = false">Kapat</button>
               </div>
             </div>
           </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn btn-ghost" @click="showStarterModal = false">Kapat</button>
-          </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -612,236 +716,384 @@ async function removeSection(id) {
   border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 600;
-  background: rgba(16, 185, 129, 0.16);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  color: #a7f3d0;
-  backdrop-filter: blur(16px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--success);
+  color: var(--text-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
   max-width: min(440px, calc(100vw - 32px));
 }
 
 .toast-banner.error {
-  background: rgba(239, 68, 68, 0.18);
-  border-color: rgba(239, 68, 68, 0.45);
-  color: #fecaca;
-}
-
-[data-theme="light"] .toast-banner {
-  background: #ecfdf5;
-  border-color: #10b981;
-  color: #065f46;
-}
-
-[data-theme="light"] .toast-banner.error {
-  background: #fef2f2;
-  border-color: #ef4444;
-  color: #991b1b;
+  border-left-color: var(--error);
 }
 
 .toast-close {
   background: transparent;
-  color: inherit;
-  opacity: 0.75;
+  color: var(--text-muted);
   display: inline-flex;
   padding: 0.15rem;
   margin-left: auto;
 }
 
 .toast-close:hover {
-  opacity: 1;
+  color: var(--text-primary);
 }
 
+/* Editorial Header */
 .dash-header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1.5rem;
   margin-bottom: 1.75rem;
   flex-wrap: wrap;
 }
 
-.dash-header h1 {
-  font-size: 1.75rem;
-  font-weight: 800;
-}
-
-.dash-sub {
-  color: var(--text-secondary);
-  margin-top: 0.45rem;
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  flex-wrap: wrap;
-  font-size: 0.925rem;
-}
-
-.exam-badge {
+.dash-meta-line {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.75rem;
-  background: var(--accent-soft);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  border-radius: 999px;
-  font-size: 0.8rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.45rem;
+}
+
+.meta-strong {
+  font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--accent);
-  text-decoration: none;
-  transition: all 0.2s ease;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
 }
 
-.badge-divider {
-  opacity: 0.55;
+.meta-mono {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
-.clickable-badge:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
+.meta-sep {
+  color: var(--border-strong);
+}
+
+.meta-edit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  margin-left: 0.2rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.meta-edit-link:hover {
+  color: var(--text-primary);
+  background: var(--accent-soft);
+}
+
+.dash-header h1 {
+  font-size: clamp(1.6rem, 3.2vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
 }
 
 .header-actions {
   display: flex;
-  gap: 0.65rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 
-.gamify-strip {
+/* 3-Card Bento KPI Row */
+.bento-kpi-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr);
-  align-items: center;
-  gap: 1.25rem;
-  padding: 1.35rem 1.65rem;
+  grid-template-columns: minmax(210px, 1fr) minmax(320px, 1.55fr) minmax(210px, 1fr);
+  gap: 1rem;
   margin-bottom: 1.5rem;
+  align-items: stretch;
 }
 
-.strip-item {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-
-.strip-start {
-  justify-content: flex-start;
-}
-
-.strip-center {
-  justify-content: center;
-}
-
-.strip-end {
-  justify-content: flex-end;
-}
-
-.clickable-strip {
-  cursor: pointer;
-  padding: 0.4rem 0.65rem;
-  margin: -0.4rem -0.65rem;
-  border-radius: 12px;
-  transition: background-color 0.2s ease;
-}
-
-.clickable-strip:hover {
-  background: var(--accent-soft);
-}
-
-.strip-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid var(--border);
-}
-
-.icon-accent {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.28);
-  color: var(--success);
-}
-
-.icon-timer {
-  background: var(--accent-soft);
-  border-color: rgba(99, 102, 241, 0.3);
-  color: var(--accent);
-}
-
-.icon-neutral {
-  background: rgba(148, 163, 184, 0.1);
-  border-color: var(--border);
-  color: var(--text-secondary);
-}
-
-.strip-text {
+.kpi-card {
+  padding: 1.35rem 1.45rem;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  text-align: left;
+  color: var(--text-primary);
 }
 
-.strip-val {
-  font-size: 1.3rem;
-  font-weight: 800;
+.clickable-kpi {
+  cursor: pointer;
+}
+
+.clickable-kpi:hover {
+  transform: translateY(-2px);
+}
+
+.clickable-kpi:hover .kpi-arrow {
+  transform: translateX(3px);
+  color: var(--text-primary);
+}
+
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kpi-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
+.kpi-arrow,
+.kpi-muted-ic {
+  color: var(--text-muted);
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.kpi-main-val {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.kpi-num {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
-.val-sub {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+.kpi-denom {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
-.strip-lbl {
+.kpi-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.kpi-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.kpi-bar-fill {
+  height: 100%;
+  background: var(--success);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.kpi-foot-note {
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
 
-.countdown-sub {
-  margin-top: 0.25rem;
+/* Card 3: Structured Study Summary */
+.summary-kpi-card {
+  gap: 0.65rem;
 }
 
-.countdown-sub strong {
-  color: var(--text-primary);
+.summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
 }
 
-.countdown-display {
+.sum-row {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  padding-bottom: 0.38rem;
+  border-bottom: 1px dashed var(--border);
 }
 
-.cd-box {
+.sum-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.sum-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.warn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.sum-val {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sum-val.sum-warn {
+  color: var(--warning);
+}
+
+.sum-unit {
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.summary-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.42rem 0.65rem;
+  border-radius: 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.summary-foot-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* Featured Obsidian Countdown Hero Card */
+.countdown-hero-card {
+  position: relative;
+  border-radius: var(--radius);
+  background: linear-gradient(155deg, #131b2c 0%, #0b101b 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #f8fafc;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 12px 32px -12px rgba(15, 23, 42, 0.45);
+}
+
+.ch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ch-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+}
+
+.ch-exam-code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f8fafc;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ch-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.55rem 0;
+}
+
+.ch-unit {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid var(--border);
-  padding: 0.32rem 0.5rem;
-  border-radius: 8px;
-  min-width: 46px;
+  padding: 0.55rem 0.4rem;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-.cd-num {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--text-primary);
+.ch-digits {
+  font-family: var(--font-mono);
+  font-size: 1.55rem;
+  font-weight: 700;
   line-height: 1;
+  color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
-.cd-lbl {
+.ch-lbl {
+  font-family: var(--font-mono);
   font-size: 0.62rem;
-  color: var(--text-muted);
-  font-weight: 700;
-  text-transform: uppercase;
-  margin-top: 3px;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-top: 0.32rem;
 }
 
-.cd-sep {
+.ch-colon {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: #64748b;
+}
+
+.ch-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+.ch-est {
+  color: #94a3b8;
+  font-size: 0.75rem;
 }
 
 /* Study Profile & Gap Analysis Panel */
@@ -868,7 +1120,7 @@ async function removeSection(id) {
 }
 
 .panel-accent-icon {
-  color: var(--accent);
+  color: var(--text-secondary);
 }
 
 .profile-panel-head h3 {
@@ -885,7 +1137,7 @@ async function removeSection(id) {
 .pm-box {
   padding: 0.95rem 1.1rem;
   border-radius: 10px;
-  background: rgba(148, 163, 184, 0.06);
+  background: var(--bg-primary);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -893,27 +1145,30 @@ async function removeSection(id) {
 }
 
 .pm-label {
-  font-size: 0.76rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .pm-value {
+  font-family: var(--font-mono);
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 .pm-value-sm {
-  font-size: 1.08rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
 }
 
 .pm-sub {
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
@@ -935,14 +1190,15 @@ async function removeSection(id) {
 .gap-progress-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .gap-progress-track {
   width: 100%;
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
   background: var(--border);
   overflow: hidden;
@@ -950,7 +1206,7 @@ async function removeSection(id) {
 
 .gap-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--success));
+  background: var(--text-primary);
   border-radius: 999px;
   transition: width 0.4s ease;
 }
@@ -958,7 +1214,7 @@ async function removeSection(id) {
 .profile-advice {
   font-size: 0.86rem;
   color: var(--text-secondary);
-  padding-top: 0.65rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border);
   line-height: 1.55;
 }
@@ -968,7 +1224,7 @@ async function removeSection(id) {
   align-items: center;
   justify-content: space-between;
   gap: 1.25rem;
-  padding: 1.4rem 1.65rem;
+  padding: 1.35rem 1.6rem;
   margin-bottom: 2.25rem;
   flex-wrap: wrap;
 }
@@ -982,12 +1238,12 @@ async function removeSection(id) {
 }
 
 .banner-icon-wrap {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  background: var(--accent-soft);
-  border: 1px solid rgba(99, 102, 241, 0.28);
-  color: var(--accent);
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -995,15 +1251,15 @@ async function removeSection(id) {
 }
 
 .banner-info h3 {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
   color: var(--text-primary);
 }
 
 .banner-info p {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.87rem;
   max-width: 640px;
 }
 
@@ -1052,13 +1308,21 @@ async function removeSection(id) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  border: 1px solid transparent;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-primary);
 }
 
-.delete-btn {
+.section-card-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.card-tool-btn {
   background: none;
   color: var(--text-muted);
   padding: 0.35rem;
@@ -1070,15 +1334,20 @@ async function removeSection(id) {
   transition: all 0.2s ease;
 }
 
-.section-card:hover .delete-btn,
-.delete-btn:focus-visible {
+.section-card:hover .card-tool-btn,
+.card-tool-btn:focus-visible {
   opacity: 1;
 }
 
 @media (hover: none) {
-  .delete-btn {
-    opacity: 0.7;
+  .card-tool-btn {
+    opacity: 0.78;
   }
+}
+
+.card-tool-btn:hover {
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .delete-btn:hover {
@@ -1109,7 +1378,8 @@ async function removeSection(id) {
 }
 
 .word-count {
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
   color: var(--text-secondary);
   font-weight: 600;
 }
@@ -1120,7 +1390,7 @@ async function removeSection(id) {
   gap: 0.3rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .empty-state {
@@ -1129,11 +1399,12 @@ async function removeSection(id) {
 }
 
 .empty-icon-wrap {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1141,13 +1412,13 @@ async function removeSection(id) {
 }
 
 .empty-state h3 {
-  font-size: 1.2rem;
+  font-size: 1.18rem;
   margin-bottom: 0.45rem;
 }
 
 .empty-state p {
   color: var(--text-secondary);
-  font-size: 0.925rem;
+  font-size: 0.92rem;
   margin-bottom: 1.5rem;
 }
 
@@ -1164,36 +1435,65 @@ async function removeSection(id) {
   padding: 3rem;
 }
 
+/* Precision Framed Modals */
 .modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(2, 6, 23, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(6, 9, 15, 0.68);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
 }
 
+.modal-frame {
+  width: 100%;
+  max-width: 500px;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 28px 70px -16px rgba(0, 0, 0, 0.6);
+  max-height: 90vh;
+  display: flex;
+}
+
+.starter-frame {
+  max-width: 720px;
+}
+
+[data-theme="light"] .modal-frame {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.24);
+}
+
 .modal {
   width: 100%;
-  max-width: 480px;
-  padding: 1.85rem;
-  max-height: 90vh;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 1.75rem 1.85rem;
   overflow-y: auto;
 }
 
-.starter-modal {
-  max-width: 700px;
+.modal-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
 }
 
 .modal-header-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
 }
 
 .modal h2 {
@@ -1202,22 +1502,26 @@ async function removeSection(id) {
 }
 
 .modal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--text-muted);
-  padding: 0.35rem;
-  border-radius: 8px;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .modal-close-btn:hover {
   color: var(--text-primary);
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
 }
 
 .modal-sub {
   color: var(--text-secondary);
   font-size: 0.8875rem;
-  margin-bottom: 1.4rem;
+  margin-bottom: 1.35rem;
   line-height: 1.55;
 }
 
@@ -1238,8 +1542,8 @@ async function removeSection(id) {
 }
 
 .pack-card.recommended {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--border-strong);
+  border-left: 3px solid var(--accent);
 }
 
 .pack-top {
@@ -1254,7 +1558,9 @@ async function removeSection(id) {
   width: 42px;
   height: 42px;
   border-radius: 10px;
-  border: 1px solid transparent;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1274,13 +1580,15 @@ async function removeSection(id) {
   font-weight: 700;
 }
 
-.rec-pill {
-  font-size: 0.7rem;
+.rec-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #ffffff;
+  padding: 0.14rem 0.5rem;
+  border-radius: 5px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
 }
 
 .pack-details p {
@@ -1296,39 +1604,40 @@ async function removeSection(id) {
 }
 
 .pack-badge {
-  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
   color: var(--text-secondary);
   font-weight: 600;
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--bg-primary);
   border: 1px solid var(--border);
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
+  padding: 0.24rem 0.6rem;
+  border-radius: 6px;
 }
 
 .modal-form {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
-  margin-top: 0.75rem;
+  gap: 1.1rem;
+  margin-top: 0.5rem;
 }
 
 .picker-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .picker-item {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 9px;
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--bg-primary);
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 
 .picker-item:hover {
@@ -1337,17 +1646,17 @@ async function removeSection(id) {
 }
 
 .picker-item.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--text-primary);
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
 }
 
 .color-item {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid transparent;
-  transition: transform 0.2s ease;
+  transition: transform 0.15s ease;
 }
 
 .color-item.active {
@@ -1359,20 +1668,14 @@ async function removeSection(id) {
   display: flex;
   gap: 0.65rem;
   justify-content: flex-end;
-  margin-top: 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  margin-top: 0.35rem;
 }
 
-@media (max-width: 900px) {
-  .gamify-strip {
+@media (max-width: 960px) {
+  .bento-kpi-row {
     grid-template-columns: 1fr;
-    gap: 1.1rem;
-    padding: 1.25rem;
-  }
-
-  .strip-start,
-  .strip-center,
-  .strip-end {
-    justify-content: flex-start;
   }
 }
 
@@ -1411,13 +1714,12 @@ async function removeSection(id) {
 }
 
 @media (max-width: 420px) {
-  .cd-box {
-    min-width: 40px;
-    padding: 0.28rem 0.4rem;
+  .ch-digits {
+    font-size: 1.25rem;
   }
 
-  .cd-num {
-    font-size: 1rem;
+  .ch-unit {
+    padding: 0.45rem 0.25rem;
   }
 }
 </style>

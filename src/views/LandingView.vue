@@ -1,11 +1,11 @@
 <script setup>
-import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useTheme } from '@/composables/useTheme.js'
 import AppIcon from '@/components/AppIcon.vue'
 import { getNextExam } from '@/utils/examSchedule.js'
 
 const router = useRouter()
-const theme = ref(localStorage.getItem('theme') || 'dark')
+const { theme, toggleTheme } = useTheme()
 
 const nextYokdil = getNextExam('yokdil')
 const nextYds = getNextExam('yds')
@@ -13,17 +13,6 @@ const nextYds = getNextExam('yds')
 function daysUntil(targetMs) {
   return Math.max(0, Math.ceil((targetMs - Date.now()) / (1000 * 60 * 60 * 24)))
 }
-
-function toggleTheme() {
-  const next = theme.value === 'dark' ? 'light' : 'dark'
-  theme.value = next
-  localStorage.setItem('theme', next)
-  document.documentElement.setAttribute('data-theme', next)
-}
-
-onMounted(() => {
-  document.documentElement.setAttribute('data-theme', theme.value)
-})
 
 const features = [
   {
@@ -94,9 +83,13 @@ const features = [
 
     <main>
       <section class="hero">
+        <div class="hero-grid-bg" aria-hidden="true"></div>
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">YÖKDİL · YDS ÇALIŞMA PLATFORMU</p>
+            <p class="eyebrow">
+              <span class="eyebrow-dot"></span>
+              <span>YÖKDİL · YDS ÇALIŞMA PLATFORMU</span>
+            </p>
             <h1>Sınav kelimelerini kendi defterinde topla, eksiklerini kapat.</h1>
             <p class="hero-desc">
               Kendi kelime listelerini oluştur, hazır YÖKDİL ve YDS paketlerini defterine ekle. Yanlış yaptığın kelimeleri otomatik tekrarlarla kalıcı öğren.
@@ -113,32 +106,47 @@ const features = [
             </div>
           </div>
 
-          <aside class="schedule-card glass-card" aria-label="Yaklaşan ÖSYM Sınav Tarihleri">
-            <div class="schedule-head">
-              <span class="schedule-title">Yaklaşan ÖSYM Oturumları</span>
-              <AppIcon name="calendar" :size="16" class="schedule-ic" />
-            </div>
-
-            <div class="schedule-list">
-              <div v-if="nextYokdil" class="schedule-row">
-                <div>
-                  <span class="exam-code">{{ nextYokdil.label }}</span>
-                  <span class="exam-date">{{ nextYokdil.formattedDate }} · 10:15</span>
+          <aside class="schedule-frame" aria-label="Yaklaşan ÖSYM Sınav Tarihleri">
+            <div class="schedule-card">
+              <div class="schedule-head">
+                <div class="schedule-kicker">
+                  <span class="live-dot"></span>
+                  <span>YAKLAŞAN ÖSYM OTURUMLARI</span>
                 </div>
-                <span class="days-left">{{ daysUntil(nextYokdil.targetMs) }} gün</span>
+                <AppIcon name="calendar" :size="15" class="schedule-ic" />
               </div>
 
-              <div v-if="nextYds" class="schedule-row">
-                <div>
-                  <span class="exam-code">{{ nextYds.label }}</span>
-                  <span class="exam-date">{{ nextYds.formattedDate }} · 10:15</span>
+              <div class="schedule-list">
+                <div v-if="nextYokdil" class="schedule-row">
+                  <div class="sr-left">
+                    <span class="exam-code">{{ nextYokdil.label }}</span>
+                    <span class="exam-date">{{ nextYokdil.formattedDate }} · 10:15 (TSİ)</span>
+                  </div>
+                  <div class="days-box">
+                    <span class="days-num">{{ daysUntil(nextYokdil.targetMs) }}</span>
+                    <span class="days-lbl">GÜN</span>
+                  </div>
                 </div>
-                <span class="days-left">{{ daysUntil(nextYds.targetMs) }} gün</span>
-              </div>
-            </div>
 
-            <div class="schedule-foot">
-              <span>80 soru · Her doğru 1,25 puan · Yanlış doğruyu götürmez</span>
+                <div v-if="nextYds" class="schedule-row">
+                  <div class="sr-left">
+                    <span class="exam-code">{{ nextYds.label }}</span>
+                    <span class="exam-date">{{ nextYds.formattedDate }} · 10:15 (TSİ)</span>
+                  </div>
+                  <div class="days-box">
+                    <span class="days-num">{{ daysUntil(nextYds.targetMs) }}</span>
+                    <span class="days-lbl">GÜN</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="schedule-foot">
+                <span>80 soru</span>
+                <span class="foot-sep">·</span>
+                <span>Her doğru 1,25 puan</span>
+                <span class="foot-sep">·</span>
+                <span>Yanlış doğruyu götürmez</span>
+              </div>
             </div>
           </aside>
         </div>
@@ -147,16 +155,20 @@ const features = [
       <section class="features">
         <div class="container">
           <div class="section-heading">
+            <span class="section-kicker">PLATFORM ÖZELLİKLERİ</span>
             <h2>Neler Sunar?</h2>
             <p>Sınav hazırlığında ihtiyaç duyulan temel araçlar sade bir arayüzde.</p>
           </div>
 
           <div class="features-grid">
-            <div v-for="f in features" :key="f.title" class="feature-card glass-card">
-              <div class="feature-head">
-                <AppIcon :name="f.icon" :size="18" class="feature-ic" />
-                <h3>{{ f.title }}</h3>
+            <div v-for="(f, idx) in features" :key="f.title" class="feature-card glass-card">
+              <div class="feature-top">
+                <div class="feature-icon-tile">
+                  <AppIcon :name="f.icon" :size="18" />
+                </div>
+                <span class="feature-index">0{{ idx + 1 }}</span>
               </div>
+              <h3>{{ f.title }}</h3>
               <p>{{ f.desc }}</p>
             </div>
           </div>
@@ -184,8 +196,17 @@ const features = [
 }
 
 .top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: rgba(9, 11, 16, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-theme="light"] .top-bar {
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .top-bar-inner {
@@ -205,8 +226,8 @@ const features = [
 }
 
 .brand-mark {
-  width: 32px;
-  height: 32px;
+  width: 31px;
+  height: 31px;
 }
 
 .brand-mark svg {
@@ -215,7 +236,8 @@ const features = [
 }
 
 .brand-name {
-  font-size: 1.15rem;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
   font-weight: 800;
   letter-spacing: -0.025em;
 }
@@ -229,13 +251,14 @@ const features = [
 .theme-icon-btn {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border);
-  background: transparent;
+  background: var(--bg-card);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.15s ease;
 }
 
 .theme-icon-btn:hover {
@@ -244,39 +267,68 @@ const features = [
 }
 
 .hero {
-  padding: 4.5rem 0 3.75rem;
+  position: relative;
+  padding: 4.75rem 0 4rem;
   border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.hero-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 56px 56px;
+  opacity: 0.35;
+  mask-image: radial-gradient(ellipse 75% 80% at 50% 35%, #000 10%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 35%, #000 10%, transparent 80%);
+  pointer-events: none;
 }
 
 .hero-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.9fr);
-  gap: 2.5rem;
+  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.95fr);
+  gap: 2.75rem;
   align-items: center;
 }
 
 .eyebrow {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  margin-bottom: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+}
+
+.eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-primary);
 }
 
 .hero-copy h1 {
-  font-size: clamp(2rem, 4.2vw, 3rem);
+  font-size: clamp(2.05rem, 4.2vw, 3.05rem);
   font-weight: 800;
-  line-height: 1.16;
+  line-height: 1.14;
   color: var(--text-primary);
-  margin-bottom: 1.1rem;
+  margin-bottom: 1.15rem;
+  letter-spacing: -0.03em;
 }
 
 .hero-desc {
   font-size: 1.02rem;
   color: var(--text-secondary);
-  max-width: 560px;
+  max-width: 550px;
   line-height: 1.65;
-  margin-bottom: 1.85rem;
+  margin-bottom: 1.95rem;
 }
 
 .hero-actions {
@@ -285,35 +337,67 @@ const features = [
   flex-wrap: wrap;
 }
 
+/* Featured Obsidian ÖSYM Schedule Card */
+.schedule-frame {
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 54px -20px rgba(15, 23, 42, 0.32);
+}
+
+[data-theme="dark"] .schedule-frame {
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 28px 60px -18px rgba(0, 0, 0, 0.65);
+}
+
 .schedule-card {
-  padding: 1.4rem;
+  padding: 1.45rem;
+  border-radius: 13px;
+  background: linear-gradient(155deg, #131b2c 0%, #0b101b 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #f8fafc;
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .schedule-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
-.schedule-title {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-primary);
+.schedule-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
 }
 
 .schedule-ic {
-  color: var(--text-muted);
+  color: #94a3b8;
 }
 
 .schedule-list {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.7rem;
 }
 
 .schedule-row {
@@ -321,51 +405,95 @@ const features = [
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.8rem 0.95rem;
-  border-radius: 8px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .exam-code {
   display: block;
-  font-size: 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
   font-weight: 700;
-  color: var(--text-primary);
+  color: #ffffff;
+  letter-spacing: 0.01em;
 }
 
 .exam-date {
   display: block;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin-top: 0.1rem;
+  font-size: 0.79rem;
+  color: #94a3b8;
+  margin-top: 0.18rem;
 }
 
-.days-left {
-  font-size: 0.84rem;
+.days-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 0.42rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  flex-shrink: 0;
+}
+
+.days-num {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
   font-weight: 700;
-  color: var(--accent);
-  white-space: nowrap;
+  line-height: 1;
+  color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
+.days-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-top: 0.22rem;
+}
+
 .schedule-foot {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #94a3b8;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.foot-sep {
+  color: #475569;
 }
 
 .features {
-  padding: 3.5rem 0 4.5rem;
+  padding: 3.75rem 0 4.75rem;
 }
 
 .section-heading {
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.85rem;
+}
+
+.section-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--text-muted);
+  margin-bottom: 0.4rem;
 }
 
 .section-heading h2 {
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 800;
   margin-bottom: 0.3rem;
 }
@@ -378,39 +506,61 @@ const features = [
 .features-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
 .feature-card {
-  padding: 1.45rem;
+  padding: 1.55rem;
+  display: flex;
+  flex-direction: column;
 }
 
-.feature-head {
+.feature-card:hover {
+  transform: translateY(-2px);
+}
+
+.feature-top {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  margin-bottom: 0.55rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
 }
 
-.feature-ic {
-  color: var(--accent);
+.feature-icon-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feature-index {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .feature-card h3 {
-  font-size: 1.02rem;
+  font-size: 1.03rem;
   font-weight: 700;
+  margin-bottom: 0.4rem;
 }
 
 .feature-card p {
   font-size: 0.8875rem;
   color: var(--text-secondary);
-  line-height: 1.6;
+  line-height: 1.62;
 }
 
 .landing-footer {
   margin-top: auto;
   border-top: 1px solid var(--border);
-  padding: 1.35rem 0;
+  padding: 1.45rem 0;
   font-size: 0.825rem;
   color: var(--text-muted);
 }
@@ -430,7 +580,7 @@ const features = [
 
 .footer-links a {
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .footer-links a:hover {
@@ -445,6 +595,17 @@ const features = [
   .hero-grid,
   .features-grid {
     grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .hero-actions {
+    flex-direction: column;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
   }
 }
 </style>
