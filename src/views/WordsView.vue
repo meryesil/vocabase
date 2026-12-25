@@ -736,15 +736,17 @@ async function handleJsonImport() {
 }
 
 .feedback-bar.error {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: var(--error);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--error);
+  color: var(--text-primary);
 }
 
 .feedback-bar.success {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  color: var(--success);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--success);
+  color: var(--text-primary);
 }
 
 .page-header {
@@ -1271,19 +1273,18 @@ async function handleJsonImport() {
 
 .import-status {
   margin-top: 0.85rem;
-  padding: 0.7rem 0.95rem;
-  border-radius: 8px;
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  font-size: 0.875rem;
-  font-weight: 600;
+  padding: 0.72rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--success);
+  font-size: 0.86rem;
+  font-weight: 500;
 }
 
 .import-status.error {
-  background: rgba(239, 68, 68, 0.14);
-  color: var(--error);
-  border-color: rgba(239, 68, 68, 0.3);
+  border-left-color: var(--error);
 }
 
 .modal-actions {

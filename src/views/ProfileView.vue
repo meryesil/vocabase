@@ -1039,7 +1039,7 @@ function logout() {
                   >
                     Vazgeç
                   </button>
-                  <button type="submit" class="btn btn-danger" :disabled="deletingAccount">
+                  <button type="submit" class="btn btn-danger-solid" :disabled="deletingAccount">
                     {{ deletingAccount ? 'Siliniyor...' : 'Hesabı Kalıcı Sil' }}
                   </button>
                 </div>
@@ -1711,7 +1711,7 @@ function logout() {
 }
 
 .danger-row .sf-text strong {
-  color: var(--error);
+  color: var(--text-primary);
 }
 
 .sf-text strong {

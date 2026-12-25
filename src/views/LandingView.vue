@@ -45,17 +45,18 @@ const features = [
         <RouterLink to="/" class="brand">
           <div class="brand-mark">
             <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="36" height="36" rx="8" fill="#1E293B" />
+              <rect width="36" height="36" rx="8" fill="#14241E" />
+              <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="7.25" stroke="#D6C8AE" stroke-opacity="0.28" stroke-width="1.5" />
               <path
                 d="M10 11.5 L18 26 L26 11.5"
-                stroke="#3B82F6"
+                stroke="#D6C8AE"
                 stroke-width="3.2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               />
               <path
                 d="M14.5 11.5 L18 18 L21.5 11.5"
-                stroke="#F8FAFC"
+                stroke="#F6F4EE"
                 stroke-width="2.2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -109,10 +110,7 @@ const features = [
           <aside class="schedule-frame" aria-label="Yaklaşan ÖSYM Sınav Tarihleri">
             <div class="schedule-card">
               <div class="schedule-head">
-                <div class="schedule-kicker">
-                  <span class="live-dot"></span>
-                  <span>YAKLAŞAN ÖSYM OTURUMLARI</span>
-                </div>
+                <span class="schedule-kicker">YAKLAŞAN ÖSYM OTURUMLARI</span>
                 <AppIcon name="calendar" :size="15" class="schedule-ic" />
               </div>
 
@@ -200,7 +198,7 @@ const features = [
   top: 0;
   z-index: 100;
   border-bottom: 1px solid var(--border);
-  background: rgba(9, 11, 16, 0.88);
+  background: rgba(12, 12, 14, 0.88);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -337,29 +335,30 @@ const features = [
   flex-wrap: wrap;
 }
 
-/* Featured Obsidian ÖSYM Schedule Card */
+/* Deep Botanical Pine-Slate ÖSYM Schedule Card */
 .schedule-frame {
   padding: 6px;
   border-radius: 18px;
-  background: rgba(15, 23, 42, 0.06);
+  background: rgba(21, 35, 30, 0.07);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 54px -20px rgba(15, 23, 42, 0.32);
+  box-shadow: 0 24px 52px -20px rgba(14, 24, 20, 0.34);
 }
 
 [data-theme="dark"] .schedule-frame {
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: 0 28px 60px -18px rgba(0, 0, 0, 0.65);
+  background: rgba(217, 204, 180, 0.04);
+  border-color: rgba(217, 204, 180, 0.16);
+  box-shadow: 0 28px 60px -18px rgba(0, 0, 0, 0.72);
 }
 
 .schedule-card {
   padding: 1.45rem;
   border-radius: 13px;
-  background: linear-gradient(155deg, #131b2c 0%, #0b101b 100%);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  color: #f8fafc;
+  background: linear-gradient(155deg, #182823 0%, #0f1a16 100%);
+  border: 1px solid rgba(217, 204, 180, 0.16);
+  color: #f6f4ee;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.05rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -368,30 +367,19 @@ const features = [
   align-items: center;
   justify-content: space-between;
   padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid rgba(217, 204, 180, 0.14);
 }
 
 .schedule-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #cbd5e1;
-}
-
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+  letter-spacing: 0.09em;
+  color: #d6c8ae;
 }
 
 .schedule-ic {
-  color: #94a3b8;
+  color: #9bb0a7;
 }
 
 .schedule-list {
@@ -405,10 +393,10 @@ const features = [
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.85rem 1rem;
+  padding: 0.88rem 1rem;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(217, 204, 180, 0.1);
 }
 
 .exam-code {
@@ -416,15 +404,15 @@ const features = [
   font-family: var(--font-mono);
   font-size: 0.92rem;
   font-weight: 700;
-  color: #ffffff;
+  color: #f6f4ee;
   letter-spacing: 0.01em;
 }
 
 .exam-date {
   display: block;
   font-size: 0.79rem;
-  color: #94a3b8;
-  margin-top: 0.18rem;
+  color: #a3b5ad;
+  margin-top: 0.16rem;
 }
 
 .days-box {
@@ -435,17 +423,17 @@ const features = [
   min-width: 64px;
   padding: 0.42rem 0.65rem;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(217, 204, 180, 0.1);
+  border: 1px solid rgba(217, 204, 180, 0.22);
   flex-shrink: 0;
 }
 
 .days-num {
   font-family: var(--font-mono);
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   font-weight: 700;
   line-height: 1;
-  color: #ffffff;
+  color: #f6f4ee;
   font-variant-numeric: tabular-nums;
 }
 
@@ -454,7 +442,7 @@ const features = [
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #94a3b8;
+  color: #d6c8ae;
   margin-top: 0.22rem;
 }
 
@@ -465,13 +453,13 @@ const features = [
   flex-wrap: wrap;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: #93a69e;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-top: 1px solid rgba(217, 204, 180, 0.14);
 }
 
 .foot-sep {
-  color: #475569;
+  color: #536960;
 }
 
 .features {

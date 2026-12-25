@@ -14,83 +14,85 @@
   --font-serif: 'Newsreader', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --bg-primary: #090b10;
-  --bg-elevated: #0f131b;
-  --bg-card: #121722;
-  --bg-card-hover: #171d2b;
-  --input-bg: #0c1018;
-  --border: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.26);
-  --text-primary: #f4f6fa;
-  --text-secondary: #98a4b8;
-  --text-muted: #647187;
-  --accent: #60a5fa;
-  --accent-hover: #3b82f6;
-  --accent-soft: rgba(96, 165, 250, 0.12);
-  --accent-glow: rgba(96, 165, 250, 0.22);
+  /* Pure Neutral Carbon Dark Theme (Zero Navy Undertone) */
+  --bg-primary: #0c0c0e;
+  --bg-elevated: #141417;
+  --bg-card: #16161a;
+  --bg-card-hover: #1d1d22;
+  --input-bg: #101013;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --accent: #e4e4e7;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(255, 255, 255, 0.07);
+  --accent-glow: rgba(255, 255, 255, 0.14);
   --success: #10b981;
   --error: #f87171;
   --warning: #fbbf24;
   --radius: 12px;
   --radius-sm: 9px;
 
-  /* Luxury Satin Pearl Primary Button (Dark Theme) */
-  --btn-primary-bg: linear-gradient(180deg, #ffffff 0%, #e6ebf5 100%);
-  --btn-primary-bg-hover: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
-  --btn-primary-text: #0b0f19;
+  /* Satin Pearl Primary Button (Dark Theme) */
+  --btn-primary-bg: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
+  --btn-primary-text: #09090b;
   --btn-primary-border: rgba(255, 255, 255, 0.85);
   --btn-primary-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 1px 2px rgba(0, 0, 0, 0.45),
-    0 8px 22px -6px rgba(255, 255, 255, 0.22);
+    0 8px 22px -6px rgba(255, 255, 255, 0.18);
   --btn-primary-shadow-hover:
     inset 0 1px 0 rgba(255, 255, 255, 1),
     0 2px 4px rgba(0, 0, 0, 0.5),
-    0 12px 28px -6px rgba(255, 255, 255, 0.3);
+    0 12px 28px -6px rgba(255, 255, 255, 0.25);
 
   --card-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 10px 28px -12px rgba(0, 0, 0, 0.55);
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 28px -12px rgba(0, 0, 0, 0.6);
 }
 
 [data-theme="light"] {
-  --bg-primary: #f7f8fa;
+  /* Pure Architectural Porcelain Light Theme */
+  --bg-primary: #f6f6f7;
   --bg-elevated: #ffffff;
   --bg-card: #ffffff;
   --bg-card-hover: #ffffff;
-  --input-bg: #fcfcfd;
-  --border: #e4e8f0;
-  --border-strong: #cdd5e3;
-  --text-primary: #0c1220;
-  --text-secondary: #4b5568;
-  --text-muted: #76839a;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.08);
-  --accent-glow: rgba(37, 99, 235, 0.16);
+  --input-bg: #fafafa;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text-primary: #111113;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --accent: #18181b;
+  --accent-hover: #09090b;
+  --accent-soft: rgba(24, 24, 27, 0.05);
+  --accent-glow: rgba(24, 24, 27, 0.12);
   --success: #059669;
   --error: #dc2626;
   --warning: #d97706;
 
-  /* Luxury Obsidian Ink Primary Button (Light Theme) */
-  --btn-primary-bg: linear-gradient(180deg, #1e293b 0%, #0b1120 100%);
-  --btn-primary-bg-hover: linear-gradient(180deg, #273549 0%, #111a2e 100%);
+  /* Pure Carbon Ink Primary Button (Light Theme) */
+  --btn-primary-bg: linear-gradient(180deg, #27272a 0%, #111113 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #323236 0%, #18181b 100%);
   --btn-primary-text: #ffffff;
-  --btn-primary-border: #0b1120;
+  --btn-primary-border: #111113;
   --btn-primary-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 1px 2px rgba(15, 23, 42, 0.24),
-    0 8px 20px -6px rgba(15, 23, 42, 0.32);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.22),
+    0 8px 20px -6px rgba(0, 0, 0, 0.28);
   --btn-primary-shadow-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 2px 5px rgba(15, 23, 42, 0.26),
-    0 12px 26px -6px rgba(15, 23, 42, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 5px rgba(0, 0, 0, 0.26),
+    0 12px 26px -6px rgba(0, 0, 0, 0.36);
 
   --card-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 10px 26px -12px rgba(15, 23, 42, 0.08);
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 10px 26px -14px rgba(0, 0, 0, 0.08);
 }
 
 html {
@@ -254,13 +256,38 @@ select {
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--error);
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-.btn-danger:hover {
-  background: rgba(239, 68, 68, 0.18);
+.btn-danger:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: #b91c1c;
+  color: #dc2626;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px -4px rgba(185, 28, 28, 0.18);
+}
+
+[data-theme="dark"] .btn-danger:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #f87171;
+}
+
+.btn-danger-solid {
+  background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+  color: #ffffff;
+  border: 1px solid #7f1d1d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 14px -4px rgba(127, 29, 29, 0.45);
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: linear-gradient(180deg, #b91c1c 0%, #991b1b 100%);
+  color: #ffffff;
+  transform: translateY(-1px);
 }
 
 .form-group {
@@ -319,13 +346,20 @@ select optgroup {
 }
 
 .error-msg {
-  color: var(--error);
-  font-size: 0.855rem;
+  color: var(--text-primary);
+  font-size: 0.84rem;
   font-weight: 500;
-  padding: 0.68rem 0.88rem;
+  line-height: 1.5;
+  padding: 0.72rem 0.92rem;
   border-radius: var(--radius-sm);
-  background: rgba(239, 68, 68, 0.09);
-  border: 1px solid rgba(239, 68, 68, 0.28);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid #dc2626;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .error-msg {
+  border-left-color: #f87171;
 }
 
 .fade-enter-active,

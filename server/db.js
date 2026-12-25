@@ -142,9 +142,31 @@ const schemaStatements = [
     next_review_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
   )`,
+  `CREATE TABLE IF NOT EXISTS study_notes (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    note_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    title VARCHAR(200) NOT NULL,
+    category VARCHAR(60) DEFAULT 'Ders Kaydı',
+    content TEXT DEFAULT '',
+    duration_minutes INTEGER DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS study_sessions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    session_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    mode VARCHAR(30) DEFAULT 'pomodoro',
+    duration_minutes INTEGER NOT NULL,
+    label VARCHAR(160) DEFAULT '',
+    completed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sections_user ON sections(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_words_section ON words(section_id)`,
   `CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_study_notes_user_date ON study_notes(user_id, note_date DESC, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_study_sessions_user_date ON study_sessions(user_id, session_date DESC, completed_at DESC)`,
 ]
 
 const migrations = [

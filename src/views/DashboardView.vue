@@ -255,11 +255,11 @@ async function removeSection(id) {
         <div class="header-actions">
           <button type="button" class="btn btn-primary" @click="router.push('/quiz')">
             <AppIcon name="target" :size="16" />
-            <span>Çalışma Başlat</span>
+            <span>Test Başlat</span>
           </button>
-          <button type="button" class="btn btn-ghost" @click="router.push('/words')">
-            <AppIcon name="book-open" :size="16" />
-            <span>Tüm Defterim</span>
+          <button type="button" class="btn btn-ghost" @click="router.push('/study-room')">
+            <AppIcon name="headphones" :size="16" />
+            <span>Çalışma Odası</span>
           </button>
           <button type="button" class="btn btn-ghost" @click="openCreateSectionModal">
             <AppIcon name="plus" :size="16" />
@@ -293,13 +293,10 @@ async function removeSection(id) {
           </div>
         </button>
 
-        <!-- Card 2: Featured Obsidian Countdown -->
-        <div v-if="nextExam" class="kpi-card countdown-hero-card">
+        <!-- Card 2: Adaptive Editorial Countdown -->
+        <div v-if="nextExam" class="kpi-card glass-card countdown-hero-card">
           <div class="ch-top">
-            <div class="ch-kicker">
-              <span class="live-dot"></span>
-              <span>YAKLAŞAN OTURUM</span>
-            </div>
+            <span class="ch-kicker">YAKLAŞAN OTURUM</span>
             <span class="ch-exam-code">{{ nextExam.label }}</span>
           </div>
 
@@ -989,16 +986,20 @@ async function removeSection(id) {
   border-color: var(--border-strong);
 }
 
-/* Featured Obsidian Countdown Hero Card */
+/* Deep Botanical Pine-Slate Countdown Card */
 .countdown-hero-card {
   position: relative;
   border-radius: var(--radius);
-  background: linear-gradient(155deg, #131b2c 0%, #0b101b 100%);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  color: #f8fafc;
+  background: linear-gradient(155deg, #182823 0%, #0f1a16 100%);
+  border: 1px solid rgba(217, 204, 180, 0.18);
+  color: #f6f4ee;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 12px 32px -12px rgba(15, 23, 42, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 34px -14px rgba(14, 24, 20, 0.45);
+}
+
+.countdown-hero-card:hover {
+  border-color: rgba(217, 204, 180, 0.3);
 }
 
 .ch-top {
@@ -1009,33 +1010,22 @@ async function removeSection(id) {
 }
 
 .ch-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #94a3b8;
-}
-
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+  color: #d6c8ae;
 }
 
 .ch-exam-code {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  color: #f8fafc;
-  padding: 0.2rem 0.55rem;
+  color: #f6f4ee;
+  padding: 0.2rem 0.58rem;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(217, 204, 180, 0.1);
+  border: 1px solid rgba(217, 204, 180, 0.22);
 }
 
 .ch-clock {
@@ -1043,7 +1033,7 @@ async function removeSection(id) {
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem;
-  padding: 0.55rem 0;
+  padding: 0.45rem 0;
 }
 
 .ch-unit {
@@ -1052,10 +1042,10 @@ async function removeSection(id) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0.55rem 0.4rem;
+  padding: 0.62rem 0.4rem;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(217, 204, 180, 0.12);
 }
 
 .ch-digits {
@@ -1063,24 +1053,24 @@ async function removeSection(id) {
   font-size: 1.55rem;
   font-weight: 700;
   line-height: 1;
-  color: #ffffff;
+  color: #f6f4ee;
   font-variant-numeric: tabular-nums;
 }
 
 .ch-lbl {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.61rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #94a3b8;
+  color: #a3b5ad;
   margin-top: 0.32rem;
 }
 
 .ch-colon {
   font-family: var(--font-mono);
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 700;
-  color: #64748b;
+  color: #5a7066;
 }
 
 .ch-foot {
@@ -1088,11 +1078,11 @@ async function removeSection(id) {
   align-items: center;
   gap: 0.45rem;
   font-size: 0.8rem;
-  color: #cbd5e1;
+  color: #c5d1cb;
 }
 
 .ch-est {
-  color: #94a3b8;
+  color: #93a69e;
   font-size: 0.75rem;
 }
 

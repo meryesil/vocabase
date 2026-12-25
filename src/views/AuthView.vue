@@ -89,9 +89,10 @@ async function handleRegister() {
       <RouterLink to="/" class="brand">
         <div class="brand-mark">
           <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="36" height="36" rx="8" fill="#111827" />
-            <path d="M10 11.5 L18 26 L26 11.5" stroke="#60A5FA" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M14.5 11.5 L18 18 L21.5 11.5" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <rect width="36" height="36" rx="8" fill="#14241E" />
+            <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="7.25" stroke="#D6C8AE" stroke-opacity="0.28" stroke-width="1.5" />
+            <path d="M10 11.5 L18 26 L26 11.5" stroke="#D6C8AE" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M14.5 11.5 L18 18 L21.5 11.5" stroke="#F6F4EE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </div>
         <span class="brand-name">VocaBase</span>

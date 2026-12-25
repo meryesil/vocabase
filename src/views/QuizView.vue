@@ -465,7 +465,7 @@ function previousQuestion() {
       <!-- 1. MODE SELECTION MENU -->
       <div v-if="activeMode === 'menu'" class="mode-menu">
         <header class="menu-header">
-          <h1>Çalışma ve Ölçme Merkezi</h1>
+          <h1>Test ve Ölçme Merkezi</h1>
           <p class="subtitle">
             Hata yaptığınız kelimeler adaptif tekrar algoritmasıyla otomatik olarak önceliklendirilir ve daha sık karşınıza getirilir.
           </p>
