@@ -162,11 +162,23 @@ const schemaStatements = [
     label VARCHAR(160) DEFAULT '',
     completed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
   )`,
+  `CREATE TABLE IF NOT EXISTS study_note_files (
+    id SERIAL PRIMARY KEY,
+    note_id INTEGER NOT NULL REFERENCES study_notes(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(120) NOT NULL,
+    file_size INTEGER NOT NULL,
+    file_data BYTEA NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sections_user ON sections(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_words_section ON words(section_id)`,
   `CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_study_notes_user_date ON study_notes(user_id, note_date DESC, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_study_sessions_user_date ON study_sessions(user_id, session_date DESC, completed_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_study_note_files_note ON study_note_files(note_id, created_at ASC)`,
+  `CREATE INDEX IF NOT EXISTS idx_study_note_files_user ON study_note_files(user_id)`,
 ]
 
 const migrations = [

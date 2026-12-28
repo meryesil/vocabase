@@ -116,7 +116,20 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  letter-spacing: -0.024em;
+  word-spacing: 0.03em;
+}
+
+h1 {
+  letter-spacing: -0.018em;
+}
+
+h2 {
+  letter-spacing: -0.012em;
+}
+
+h3,
+h4 {
+  letter-spacing: -0.004em;
 }
 
 a {

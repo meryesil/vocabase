@@ -9,6 +9,19 @@ const ALLOWED_EXAM_GOALS = new Set(['yokdil', 'yds'])
 const ALLOWED_YOKDIL_FIELDS = new Set(['fen', 'saglik', 'sosyal'])
 const AVATAR_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/
 const MAX_AVATAR_LENGTH = 350000
+const PASSWORD_HAS_LETTER_RE = /[A-Za-zÇĞİÖŞÜçğıöşü]/
+const PASSWORD_HAS_DIGIT_RE = /\d/
+
+function validateStrongPassword(pw) {
+  const str = String(pw || '')
+  if (str.length < 8) {
+    return 'Şifreniz en az 8 karakter uzunluğunda olmalıdır.'
+  }
+  if (!PASSWORD_HAS_LETTER_RE.test(str) || !PASSWORD_HAS_DIGIT_RE.test(str)) {
+    return 'Şifreniz en az bir harf ve bir rakam içermelidir.'
+  }
+  return null
+}
 
 const USER_SELECT_FIELDS = `
   id, email, display_name, exam_goal, exam_field,
@@ -71,8 +84,9 @@ router.post('/register', async (req, res) => {
       .status(400)
       .json({ error: 'Lütfen ad-soyad, e-posta ve şifre alanlarının tamamını eksiksiz doldurun.' })
   }
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Güvenliğiniz için şifreniz en az 6 karakterden oluşmalıdır.' })
+  const pwError = validateStrongPassword(password)
+  if (pwError) {
+    return res.status(400).json({ error: pwError })
   }
 
   try {
@@ -321,8 +335,9 @@ router.post('/change-password', authMiddleware, async (req, res) => {
   if (!currentPassword || !newPassword) {
     return res.status(400).json({ error: 'Mevcut şifrenizi ve yeni şifrenizi eksiksiz girin.' })
   }
-  if (String(newPassword).length < 6) {
-    return res.status(400).json({ error: 'Yeni şifre en az 6 karakter olmalıdır.' })
+  const pwError = validateStrongPassword(newPassword)
+  if (pwError) {
+    return res.status(400).json({ error: pwError })
   }
   if (currentPassword === newPassword) {
     return res.status(400).json({ error: 'Yeni şifre mevcut şifrenizle aynı olamaz.' })

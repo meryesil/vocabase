@@ -16,6 +16,28 @@ const ALLOWED_CATEGORIES = new Set([
 ])
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const MAX_FILE_BYTES = 3 * 1024 * 1024 // 3 MB per attachment (fits safely within Vercel 4.5 MB body limit)
+const MAX_FILES_PER_NOTE = 5
+const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'text/plain',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+])
+
+function serializeFileMeta(row) {
+  return {
+    id: row.id,
+    note_id: row.note_id,
+    file_name: row.file_name,
+    mime_type: row.mime_type,
+    file_size: Number(row.file_size) || 0,
+    created_at: row.created_at,
+  }
+}
 
 function formatDateIso(val) {
   if (!val) return new Date().toISOString().slice(0, 10)
@@ -155,14 +177,35 @@ router.get('/notes', async (req, res) => {
       clauses.push(`(LOWER(title) LIKE $${params.length} OR LOWER(content) LIKE $${params.length})`)
     }
 
-    const { rows } = await db.query(
-      `SELECT * FROM study_notes
-       WHERE ${clauses.join(' AND ')}
-       ORDER BY note_date DESC, updated_at DESC, id DESC`,
-      params
-    )
+    const [{ rows }, { rows: fileRows }] = await Promise.all([
+      db.query(
+        `SELECT * FROM study_notes
+         WHERE ${clauses.join(' AND ')}
+         ORDER BY note_date DESC, updated_at DESC, id DESC`,
+        params
+      ),
+      db.query(
+        `SELECT id, note_id, file_name, mime_type, file_size, created_at
+         FROM study_note_files
+         WHERE user_id = $1
+         ORDER BY created_at ASC`,
+        [req.userId]
+      ),
+    ])
 
-    res.json({ notes: rows.map(serializeNote) })
+    const filesByNote = new Map()
+    for (const f of fileRows) {
+      const key = Number(f.note_id)
+      if (!filesByNote.has(key)) filesByNote.set(key, [])
+      filesByNote.get(key).push(serializeFileMeta(f))
+    }
+
+    res.json({
+      notes: rows.map((r) => ({
+        ...serializeNote(r),
+        files: filesByNote.get(Number(r.id)) || [],
+      })),
+    })
   } catch (err) {
     console.error('Çalışma notları alınamadı:', err)
     res.status(500).json({ error: 'Çalışma notları yüklenemedi.' })
@@ -197,7 +240,7 @@ router.post('/notes', async (req, res) => {
        RETURNING *`,
       [req.userId, safeDate, cleanTitle, safeCategory, cleanContent, safeDuration]
     )
-    res.status(201).json({ note: serializeNote(rows[0]) })
+    res.status(201).json({ note: { ...serializeNote(rows[0]), files: [] } })
   } catch (err) {
     console.error('Çalışma notu kaydedilemedi:', err)
     res.status(500).json({ error: 'Not kaydedilemedi.' })
@@ -248,7 +291,15 @@ router.patch('/notes/:id', async (req, res) => {
       [safeDate, cleanTitle, safeCategory, cleanContent, safeDuration, noteId, req.userId]
     )
 
-    res.json({ note: serializeNote(updated[0]) })
+    const { rows: noteFiles } = await db.query(
+      `SELECT id, note_id, file_name, mime_type, file_size, created_at
+       FROM study_note_files
+       WHERE note_id = $1 AND user_id = $2
+       ORDER BY created_at ASC`,
+      [noteId, req.userId]
+    )
+
+    res.json({ note: { ...serializeNote(updated[0]), files: noteFiles.map(serializeFileMeta) } })
   } catch (err) {
     console.error('Çalışma notu güncellenemedi:', err)
     res.status(500).json({ error: 'Not güncellenemedi.' })
@@ -273,6 +324,125 @@ router.delete('/notes/:id', async (req, res) => {
   } catch (err) {
     console.error('Çalışma notu silinemedi:', err)
     res.status(500).json({ error: 'Not silinemedi.' })
+  }
+})
+
+router.post('/notes/:id/files', async (req, res) => {
+  const noteId = Number(req.params.id)
+  if (!Number.isInteger(noteId) || noteId <= 0) {
+    return res.status(400).json({ error: 'Geçersiz not kimliği.' })
+  }
+
+  const { fileName, mimeType, base64Data } = req.body || {}
+  const cleanName = String(fileName || '').trim().slice(0, 240)
+  const cleanMime = String(mimeType || '').trim().toLowerCase()
+
+  if (!cleanName || !base64Data) {
+    return res.status(400).json({ error: 'Dosya adı ve içeriği zorunludur.' })
+  }
+  if (!ALLOWED_MIME_TYPES.has(cleanMime)) {
+    return res.status(400).json({
+      error: 'Desteklenmeyen dosya türü. PDF, JPG, PNG, WebP, TXT veya Word dosyası yükleyebilirsiniz.',
+    })
+  }
+
+  const rawBase64 = String(base64Data).includes(',')
+    ? String(base64Data).split(',')[1]
+    : String(base64Data)
+
+  let buffer
+  try {
+    buffer = Buffer.from(rawBase64, 'base64')
+  } catch {
+    return res.status(400).json({ error: 'Dosya verisi okunamadı.' })
+  }
+
+  if (!buffer || buffer.length === 0) {
+    return res.status(400).json({ error: 'Boş dosya yüklenemez.' })
+  }
+  if (buffer.length > MAX_FILE_BYTES) {
+    return res.status(400).json({ error: 'Dosya boyutu en fazla 3 MB olabilir.' })
+  }
+
+  try {
+    const { rows: ownerCheck } = await db.query(
+      'SELECT id FROM study_notes WHERE id = $1 AND user_id = $2',
+      [noteId, req.userId]
+    )
+    if (ownerCheck.length === 0) {
+      return res.status(404).json({ error: 'İlgili çalışma notu bulunamadı.' })
+    }
+
+    const { rows: countRows } = await db.query(
+      'SELECT COUNT(*)::int AS cnt FROM study_note_files WHERE note_id = $1 AND user_id = $2',
+      [noteId, req.userId]
+    )
+    if ((countRows[0]?.cnt || 0) >= MAX_FILES_PER_NOTE) {
+      return res.status(400).json({ error: `Bir nota en fazla ${MAX_FILES_PER_NOTE} dosya ekleyebilirsiniz.` })
+    }
+
+    const { rows: inserted } = await db.query(
+      `INSERT INTO study_note_files (note_id, user_id, file_name, mime_type, file_size, file_data)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, note_id, file_name, mime_type, file_size, created_at`,
+      [noteId, req.userId, cleanName, cleanMime, buffer.length, buffer]
+    )
+
+    res.status(201).json({ file: serializeFileMeta(inserted[0]) })
+  } catch (err) {
+    console.error('Dosya yükleme hatası:', err)
+    res.status(500).json({ error: 'Dosya yüklenirken bir hata oluştu.' })
+  }
+})
+
+router.get('/files/:fileId', async (req, res) => {
+  const fileId = Number(req.params.fileId)
+  if (!Number.isInteger(fileId) || fileId <= 0) {
+    return res.status(400).json({ error: 'Geçersiz dosya kimliği.' })
+  }
+
+  try {
+    const { rows } = await db.query(
+      `SELECT id, note_id, file_name, mime_type, file_size, file_data, created_at
+       FROM study_note_files
+       WHERE id = $1 AND user_id = $2`,
+      [fileId, req.userId]
+    )
+    const row = rows[0]
+    if (!row) {
+      return res.status(404).json({ error: 'Dosya bulunamadı.' })
+    }
+
+    res.json({
+      file: {
+        ...serializeFileMeta(row),
+        base64Data: Buffer.from(row.file_data).toString('base64'),
+      },
+    })
+  } catch (err) {
+    console.error('Dosya okuma hatası:', err)
+    res.status(500).json({ error: 'Dosya açılamadı.' })
+  }
+})
+
+router.delete('/files/:fileId', async (req, res) => {
+  const fileId = Number(req.params.fileId)
+  if (!Number.isInteger(fileId) || fileId <= 0) {
+    return res.status(400).json({ error: 'Geçersiz dosya kimliği.' })
+  }
+
+  try {
+    const result = await db.query('DELETE FROM study_note_files WHERE id = $1 AND user_id = $2', [
+      fileId,
+      req.userId,
+    ])
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Dosya bulunamadı.' })
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('Dosya silme hatası:', err)
+    res.status(500).json({ error: 'Dosya silinemedi.' })
   }
 })
 

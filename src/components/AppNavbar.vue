@@ -50,20 +50,24 @@ function logout() {
 
         <div class="nav-rail" role="navigation" aria-label="Ana Menü">
           <RouterLink to="/dashboard" class="nav-link">
-            <AppIcon name="home" :size="15" />
+            <AppIcon name="home" :size="14" />
             <span>Genel Bakış</span>
           </RouterLink>
           <RouterLink to="/words" class="nav-link">
-            <AppIcon name="book-open" :size="15" />
+            <AppIcon name="book-open" :size="14" />
             <span>Defterim</span>
           </RouterLink>
           <RouterLink to="/quiz" class="nav-link">
-            <AppIcon name="target" :size="15" />
+            <AppIcon name="target" :size="14" />
             <span>Testler</span>
           </RouterLink>
           <RouterLink to="/study-room" class="nav-link">
-            <AppIcon name="headphones" :size="15" />
+            <AppIcon name="headphones" :size="14" />
             <span>Çalışma Odası</span>
+          </RouterLink>
+          <RouterLink to="/notes" class="nav-link">
+            <AppIcon name="file-text" :size="14" />
+            <span>Notlarım</span>
           </RouterLink>
         </div>
 
@@ -100,24 +104,24 @@ function logout() {
 
     <div class="mobile-bottom-nav">
       <RouterLink to="/dashboard" class="mobile-nav-item">
-        <AppIcon name="home" :size="19" />
+        <AppIcon name="home" :size="18" />
         <span class="mob-label">Özet</span>
       </RouterLink>
       <RouterLink to="/words" class="mobile-nav-item">
-        <AppIcon name="book-open" :size="19" />
+        <AppIcon name="book-open" :size="18" />
         <span class="mob-label">Defter</span>
       </RouterLink>
       <RouterLink to="/quiz" class="mobile-nav-item">
-        <AppIcon name="target" :size="19" />
-        <span class="mob-label">Testler</span>
+        <AppIcon name="target" :size="18" />
+        <span class="mob-label">Test</span>
       </RouterLink>
       <RouterLink to="/study-room" class="mobile-nav-item">
-        <AppIcon name="headphones" :size="19" />
+        <AppIcon name="headphones" :size="18" />
         <span class="mob-label">Etüt</span>
       </RouterLink>
-      <RouterLink to="/profile" class="mobile-nav-item">
-        <AppIcon name="user" :size="19" />
-        <span class="mob-label">Profil</span>
+      <RouterLink to="/notes" class="mobile-nav-item">
+        <AppIcon name="file-text" :size="18" />
+        <span class="mob-label">Notlar</span>
       </RouterLink>
     </div>
   </div>
@@ -128,16 +132,18 @@ function logout() {
   position: sticky;
   top: 0;
   z-index: 1000;
-  background: rgba(12, 12, 14, 0.88);
+  background: rgba(16, 26, 22, 0.94);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid rgba(214, 200, 174, 0.16);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.24);
   transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
 [data-theme="light"] .navbar {
-  background: rgba(255, 255, 255, 0.88);
-  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(22, 39, 32, 0.98) 0%, rgba(18, 32, 26, 0.97) 100%);
+  border-bottom: 1px solid rgba(214, 200, 174, 0.24);
+  box-shadow: 0 4px 20px rgba(16, 30, 24, 0.15);
 }
 
 .navbar-inner {
@@ -145,14 +151,14 @@ function logout() {
   align-items: center;
   justify-content: space-between;
   height: 62px;
-  gap: 1.25rem;
+  gap: 0.9rem;
 }
 
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 0.58rem;
-  color: var(--text-primary);
+  gap: 0.55rem;
+  color: #f6f4ee;
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -170,35 +176,34 @@ function logout() {
 
 .logo-text {
   font-family: var(--font-display);
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   font-weight: 800;
-  color: var(--text-primary);
-  letter-spacing: -0.025em;
+  color: #f6f4ee;
+  letter-spacing: -0.015em;
   white-space: nowrap;
 }
 
-/* Precision Centered Navigation Rail */
 .nav-rail {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 4px;
   border-radius: 11px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(214, 200, 174, 0.15);
   flex-shrink: 0;
 }
 
 .nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.44rem;
-  color: var(--text-secondary);
+  gap: 0.4rem;
+  color: rgba(235, 231, 221, 0.74);
   text-decoration: none;
   font-family: var(--font-display);
-  font-size: 0.835rem;
+  font-size: 0.815rem;
   font-weight: 600;
-  padding: 0.42rem 0.88rem;
+  padding: 0.4rem 0.76rem;
   border-radius: 8px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -206,22 +211,23 @@ function logout() {
 }
 
 .nav-link:hover {
-  color: var(--text-primary);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .nav-link.router-link-active {
-  color: var(--text-primary);
-  background: var(--bg-elevated);
+  color: #ffffff;
+  background: rgba(246, 244, 238, 0.14);
   box-shadow:
-    inset 0 0 0 1px var(--border),
-    0 1px 3px rgba(15, 23, 42, 0.12);
+    inset 0 0 0 1px rgba(214, 200, 174, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
 .nav-user {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-shrink: 0;
 }
 
@@ -229,9 +235,9 @@ function logout() {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-secondary);
+  border: 1px solid rgba(214, 200, 174, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(240, 236, 227, 0.84);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -240,41 +246,37 @@ function logout() {
 }
 
 .nav-icon-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
+  color: #ffffff;
+  border-color: rgba(214, 200, 174, 0.36);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .logout-btn:hover {
-  color: var(--error);
-  border-color: rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.14);
 }
 
 .profile-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.48rem;
   height: 34px;
-  padding: 0 0.72rem 0 0.25rem;
+  padding: 0 0.68rem 0 0.25rem;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-primary);
+  border: 1px solid rgba(214, 200, 174, 0.2);
+  background: rgba(255, 255, 255, 0.07);
+  color: #f6f4ee;
   text-decoration: none;
   flex-shrink: 0;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.profile-pill:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
+.profile-pill:hover,
 .profile-pill.router-link-active {
-  border-color: var(--text-primary);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
+  border-color: rgba(214, 200, 174, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .nav-avatar {
@@ -285,8 +287,8 @@ function logout() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(155deg, #1e293b 0%, #0b1120 100%);
-  color: #ffffff;
+  background: #d6c8ae;
+  color: #14241e;
   flex-shrink: 0;
 }
 
@@ -299,15 +301,15 @@ function logout() {
 .nav-avatar-initials {
   font-family: var(--font-display);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .user-name {
-  font-size: 0.825rem;
+  font-size: 0.815rem;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #f6f4ee;
   white-space: nowrap;
-  max-width: 132px;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -316,7 +318,7 @@ function logout() {
   display: none;
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1100px) {
   .user-name {
     display: none;
   }
@@ -328,10 +330,10 @@ function logout() {
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 880px) {
   .navbar-inner {
     padding: 0 0.85rem;
-    gap: 0.6rem;
+    gap: 0.55rem;
   }
 
   .nav-rail {
@@ -362,9 +364,9 @@ function logout() {
     gap: 0.18rem;
     color: var(--text-muted);
     text-decoration: none;
-    font-size: 0.68rem;
+    font-size: 0.67rem;
     font-weight: 600;
-    padding: 0.35rem 0.3rem;
+    padding: 0.35rem 0.25rem;
     border-radius: 9px;
     transition: all 0.15s;
     flex: 1;

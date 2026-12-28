@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AnimatedBackground from '@/components/AnimatedBackground.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import FloatingStudyTimer from '@/components/FloatingStudyTimer.vue'
 
 const route = useRoute()
 const theme = ref(localStorage.getItem('theme') || 'dark')
@@ -41,6 +42,8 @@ onMounted(() => {
       <component :is="Component" />
     </Transition>
   </RouterView>
+
+  <FloatingStudyTimer />
 </template>
 
 <style>

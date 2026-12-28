@@ -6,7 +6,7 @@ import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import WordEditorModal from '@/components/WordEditorModal.vue'
-import { resolveSectionIcon, cleanSectionName } from '@/utils/sectionIcons.js'
+import { resolveSectionIcon, resolveSectionColor, cleanSectionName } from '@/utils/sectionIcons.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -292,11 +292,8 @@ async function removeWord(id) {
 
       <header v-if="section" class="section-header">
         <div class="section-info">
-          <div
-            class="section-icon"
-            :style="{ borderColor: section.color || 'var(--border-strong)' }"
-          >
-            <AppIcon :name="resolveSectionIcon(section.icon)" :size="22" />
+          <div class="section-icon" :style="{ backgroundColor: resolveSectionColor(section.color) }">
+            <AppIcon :name="resolveSectionIcon(section.icon)" :size="21" />
           </div>
           <div>
             <h1>{{ cleanSectionName(section.name) }}</h1>
@@ -558,13 +555,14 @@ async function removeWord(id) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
-  background: var(--bg-elevated);
-  border: 1.5px solid var(--border-strong);
-  color: var(--text-primary);
-  box-shadow: var(--card-shadow);
+  background: #2c4a3e;
+  color: #f8faf9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 6px 14px rgba(15, 23, 42, 0.14);
   flex-shrink: 0;
 }
 

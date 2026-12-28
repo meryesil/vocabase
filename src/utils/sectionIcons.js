@@ -57,6 +57,25 @@ export function resolveSectionIcon(rawIcon) {
   return LEGACY_EMOJI_TO_ICON[trimmed] || 'book'
 }
 
+const LEGACY_COLOR_MAP = {
+  '#f59e0b': '#6b5b47',
+  '#3b82f6': '#3d5467',
+  '#10b981': '#2c4a3e',
+  '#ec4899': '#734945',
+  '#8b5cf6': '#5d4d66',
+  '#06b6d4': '#3d5467',
+  '#6366f1': '#475569',
+  '#ef4444': '#734945',
+}
+
+export function resolveSectionColor(rawColor) {
+  if (!rawColor || typeof rawColor !== 'string') return '#2c4a3e'
+  const norm = rawColor.trim().toLowerCase()
+  if (LEGACY_COLOR_MAP[norm]) return LEGACY_COLOR_MAP[norm]
+  if (/^#[0-9a-f]{6}$/i.test(norm)) return norm
+  return '#2c4a3e'
+}
+
 export function cleanSectionName(name) {
   if (!name || typeof name !== 'string') return ''
   // Remove leading decorative emojis from legacy records (e.g. "🎓 Öğrenilen Kelimeler")

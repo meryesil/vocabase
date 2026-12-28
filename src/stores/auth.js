@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/api/client.js'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
+import { useStudyTimerStore } from '@/stores/studyTimer.js'
 import { normalizeExamGoal } from '@/utils/examSchedule.js'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -131,6 +132,8 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('vocabase_token')
     const vocab = useVocabularyStore()
     vocab.reset()
+    const studyTimer = useStudyTimerStore()
+    studyTimer.resetAll()
   }
 
   return {

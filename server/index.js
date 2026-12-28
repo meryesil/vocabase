@@ -5,7 +5,7 @@ import app from './app.js'
 import { ensureDbInitialized } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const PORT = Number(process.env.PORT || 5000)
+const PORT = Number(process.env.PORT || 5055)
 
 const distPath = path.join(__dirname, '..', 'dist')
 app.use(express.static(distPath))

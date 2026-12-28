@@ -1365,7 +1365,7 @@ export const phrasalWords = [
     "word_type": "Phrasal Verb",
     "synonyms": "shield from, guard against, defend from",
     "difficulty": 1,
-    "example": "Earth dense magnetic field serves to protect biological organisms from lethal cosmic solar radiation."
+    "example": "Earth's dense magnetic field serves to protect biological organisms from lethal cosmic solar radiation."
   },
   {
     "english": "provide with",

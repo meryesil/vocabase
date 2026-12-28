@@ -159,12 +159,9 @@ const features = [
           </div>
 
           <div class="features-grid">
-            <div v-for="(f, idx) in features" :key="f.title" class="feature-card glass-card">
-              <div class="feature-top">
-                <div class="feature-icon-tile">
-                  <AppIcon :name="f.icon" :size="18" />
-                </div>
-                <span class="feature-index">0{{ idx + 1 }}</span>
+            <div v-for="f in features" :key="f.title" class="feature-card glass-card">
+              <div class="feature-icon-tile">
+                <AppIcon :name="f.icon" :size="18" />
               </div>
               <h3>{{ f.title }}</h3>
               <p>{{ f.desc }}</p>
@@ -335,31 +332,32 @@ const features = [
   flex-wrap: wrap;
 }
 
-/* Deep Botanical Pine-Slate ÖSYM Schedule Card */
+/* Serene Botanical Sage-Mist ÖSYM Schedule Card */
 .schedule-frame {
-  padding: 6px;
+  padding: 5px;
   border-radius: 18px;
-  background: rgba(21, 35, 30, 0.07);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 52px -20px rgba(14, 24, 20, 0.34);
-}
-
-[data-theme="dark"] .schedule-frame {
-  background: rgba(217, 204, 180, 0.04);
-  border-color: rgba(217, 204, 180, 0.16);
-  box-shadow: 0 28px 60px -18px rgba(0, 0, 0, 0.72);
+  box-shadow: var(--card-shadow);
 }
 
 .schedule-card {
   padding: 1.45rem;
   border-radius: 13px;
-  background: linear-gradient(155deg, #182823 0%, #0f1a16 100%);
-  border: 1px solid rgba(217, 204, 180, 0.16);
-  color: #f6f4ee;
+  background: linear-gradient(155deg, #f4f0e8 0%, #eae3d6 100%);
+  border: 1px solid #dcd3c3;
+  color: #17221d;
   display: flex;
   flex-direction: column;
   gap: 1.05rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+[data-theme="dark"] .schedule-card {
+  background: linear-gradient(155deg, #1b1a17 0%, #141311 100%);
+  border-color: rgba(214, 200, 174, 0.2);
+  color: #f4f1ea;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .schedule-head {
@@ -367,19 +365,31 @@ const features = [
   align-items: center;
   justify-content: space-between;
   padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(217, 204, 180, 0.14);
+  border-bottom: 1px solid rgba(28, 24, 18, 0.1);
+}
+
+[data-theme="dark"] .schedule-head {
+  border-bottom-color: rgba(214, 200, 174, 0.14);
 }
 
 .schedule-kicker {
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.09em;
-  color: #d6c8ae;
+  color: #635b4e;
+}
+
+[data-theme="dark"] .schedule-kicker {
+  color: #c6b9a1;
 }
 
 .schedule-ic {
-  color: #9bb0a7;
+  color: #756d5f;
+}
+
+[data-theme="dark"] .schedule-ic {
+  color: #a69d8c;
 }
 
 .schedule-list {
@@ -395,8 +405,14 @@ const features = [
   gap: 1rem;
   padding: 0.88rem 1rem;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(217, 204, 180, 0.1);
+  background: #fcfbf8;
+  border: 1px solid #e2dacb;
+  box-shadow: 0 1px 2px rgba(28, 24, 18, 0.04);
+}
+
+[data-theme="dark"] .schedule-row {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(214, 200, 174, 0.14);
 }
 
 .exam-code {
@@ -404,15 +420,23 @@ const features = [
   font-family: var(--font-mono);
   font-size: 0.92rem;
   font-weight: 700;
-  color: #f6f4ee;
+  color: #16241e;
   letter-spacing: 0.01em;
+}
+
+[data-theme="dark"] .exam-code {
+  color: #f6f3ec;
 }
 
 .exam-date {
   display: block;
   font-size: 0.79rem;
-  color: #a3b5ad;
+  color: #6b6356;
   margin-top: 0.16rem;
+}
+
+[data-theme="dark"] .exam-date {
+  color: #a69d8c;
 }
 
 .days-box {
@@ -423,9 +447,14 @@ const features = [
   min-width: 64px;
   padding: 0.42rem 0.65rem;
   border-radius: 8px;
-  background: rgba(217, 204, 180, 0.1);
-  border: 1px solid rgba(217, 204, 180, 0.22);
+  background: #f2ede3;
+  border: 1px solid #dbd1bf;
   flex-shrink: 0;
+}
+
+[data-theme="dark"] .days-box {
+  background: rgba(214, 200, 174, 0.1);
+  border-color: rgba(214, 200, 174, 0.22);
 }
 
 .days-num {
@@ -433,8 +462,12 @@ const features = [
   font-size: 1.12rem;
   font-weight: 700;
   line-height: 1;
-  color: #f6f4ee;
+  color: #16241e;
   font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .days-num {
+  color: #f6f3ec;
 }
 
 .days-lbl {
@@ -442,8 +475,12 @@ const features = [
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #d6c8ae;
+  color: #756d5f;
   margin-top: 0.22rem;
+}
+
+[data-theme="dark"] .days-lbl {
+  color: #a69d8c;
 }
 
 .schedule-foot {
@@ -453,13 +490,18 @@ const features = [
   flex-wrap: wrap;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  color: #93a69e;
+  color: #635b4e;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(217, 204, 180, 0.14);
+  border-top: 1px solid rgba(28, 24, 18, 0.1);
+}
+
+[data-theme="dark"] .schedule-foot {
+  color: #a69d8c;
+  border-top-color: rgba(214, 200, 174, 0.14);
 }
 
 .foot-sep {
-  color: #536960;
+  opacity: 0.5;
 }
 
 .features {
@@ -507,13 +549,6 @@ const features = [
   transform: translateY(-2px);
 }
 
-.feature-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
 .feature-icon-tile {
   width: 40px;
   height: 40px;
@@ -524,13 +559,7 @@ const features = [
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.feature-index {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--text-muted);
+  margin-bottom: 1rem;
 }
 
 .feature-card h3 {

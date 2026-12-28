@@ -1000,12 +1000,12 @@ export const verbWords = [
     "example": "Annual rainfall in tropical rainforest basins can easily exceed three thousand millimeters."
   },
   {
-    "english": "celestial",
-    "turkish": "göksel",
+    "english": "excel",
+    "turkish": "üstün başarı göstermek, öne çıkmak",
     "word_type": "Fiil",
-    "synonyms": "surpass, outdo",
-    "difficulty": 1,
-    "example": "Annual rainfall can exceed historical records."
+    "synonyms": "surpass, outdo, stand out",
+    "difficulty": 2,
+    "example": "Students who read academic journals regularly tend to excel in reading comprehension examinations."
   },
   {
     "english": "excel",
@@ -1240,12 +1240,12 @@ export const verbWords = [
     "example": "The United Nations Security Council voted to impose economic sanctions to curb weapons proliferation."
   },
   {
-    "english": "imporve",
-    "turkish": "gelişmek, iyileştirmek",
+    "english": "improve",
+    "turkish": "geliştirmek, iyileştirmek, ilerletmek",
     "word_type": "Fiil",
-    "synonyms": "enhance, better",
+    "synonyms": "enhance, refine, advance",
     "difficulty": 1,
-    "example": "Regular practice will improve fluency."
+    "example": "Targeted rehabilitation exercises significantly improve joint mobility following orthopedic surgery."
   },
   {
     "english": "induce",
@@ -1597,6 +1597,254 @@ export const verbWords = [
     "word_type": "Fiil",
     "synonyms": "inhabit, fill, seize territory",
     "difficulty": 1,
-    "example": "Nitrogen and oxygen gases occupy roughly ninety-nine percent of Earth atmospheric volume."
+    "example": "Nitrogen and oxygen gases occupy roughly ninety-nine percent of Earth's atmospheric volume."
+  },
+  {
+    "english": "perceive",
+    "turkish": "algılamak, farkına varmak",
+    "word_type": "Fiil",
+    "synonyms": "discern, recognize, sense",
+    "difficulty": 2,
+    "example": "Photoreceptor cells in the human retina allow the brain to perceive subtle variations in color and light."
+  },
+  {
+    "english": "persist",
+    "turkish": "devam etmek, sürmek, ısrar etmek",
+    "word_type": "Fiil",
+    "synonyms": "endure, continue, linger",
+    "difficulty": 2,
+    "example": "If respiratory symptoms persist for more than two weeks, patients should undergo a thorough clinical evaluation."
+  },
+  {
+    "english": "prevail",
+    "turkish": "yaygın olmak, hakim olmak, üstün gelmek",
+    "word_type": "Fiil",
+    "synonyms": "predominate, triumph, exist widely",
+    "difficulty": 2,
+    "example": "Arid climatic conditions prevail across vast stretches of the central Australian interior."
+  },
+  {
+    "english": "prohibit",
+    "turkish": "yasaklamak, men etmek, engel olmak",
+    "word_type": "Fiil",
+    "synonyms": "ban, forbid, bar",
+    "difficulty": 1,
+    "example": "International environmental treaties strictly prohibit the commercial trade of endangered ivory."
+  },
+  {
+    "english": "promote",
+    "turkish": "teşvik etmek, desteklemek, terfi ettirmek",
+    "word_type": "Fiil",
+    "synonyms": "foster, encourage, advance",
+    "difficulty": 1,
+    "example": "Public health initiatives aim to promote preventive screening programs among high-risk age groups."
+  },
+  {
+    "english": "provoke",
+    "turkish": "kışkırtmak, tetiklemek, yol açmak",
+    "word_type": "Fiil",
+    "synonyms": "trigger, elicit, incite",
+    "difficulty": 2,
+    "example": "Exposure to airborne pollen can provoke an immediate inflammatory response in allergic individuals."
+  },
+  {
+    "english": "reconcile",
+    "turkish": "uzlaştırmak, bağdaştırmak, uyumlaştırmak",
+    "word_type": "Fiil",
+    "synonyms": "harmonize, resolve, settle",
+    "difficulty": 3,
+    "example": "Theoretical physicists are still attempting to reconcile quantum mechanics with general relativity."
+  },
+  {
+    "english": "reinforce",
+    "turkish": "pekiştirmek, güçlendirmek, takviye etmek",
+    "word_type": "Fiil",
+    "synonyms": "strengthen, bolster, fortify",
+    "difficulty": 2,
+    "example": "Spaced repetition techniques reinforce long-term neural pathways responsible for vocabulary retention."
+  },
+  {
+    "english": "relinquish",
+    "turkish": "vazgeçmek, bırakmak, terk etmek",
+    "word_type": "Fiil",
+    "synonyms": "surrender, abandon, give up",
+    "difficulty": 3,
+    "example": "Under mounting diplomatic pressure, the colonial administration agreed to relinquish control of the port."
+  },
+  {
+    "english": "remedy",
+    "turkish": "çare bulmak, düzeltmek, iyileştirmek",
+    "word_type": "Fiil",
+    "synonyms": "rectify, cure, resolve",
+    "difficulty": 2,
+    "example": "Dietary iron supplementation can effectively remedy mild anemia within several weeks."
+  },
+  {
+    "english": "render",
+    "turkish": "hale getirmek, kılmak / sunmak",
+    "word_type": "Fiil",
+    "synonyms": "make, cause to become, provide",
+    "difficulty": 3,
+    "example": "Prolonged soil salinization can render previously fertile agricultural land completely unproductive."
+  },
+  {
+    "english": "replenish",
+    "turkish": "yeniden doldurmak, tazelemek, ikmal etmek",
+    "word_type": "Fiil",
+    "synonyms": "refill, restore, renew",
+    "difficulty": 2,
+    "example": "Seasonal monsoon rainfall is essential to replenish depleted underground freshwater aquifers."
+  },
+  {
+    "english": "resolve",
+    "turkish": "çözmek, çözüme kavuşturmak, karar vermek",
+    "word_type": "Fiil",
+    "synonyms": "settle, solve, determine",
+    "difficulty": 1,
+    "example": "Independent clinical trials were conducted to resolve the disagreement over the drug's optimal dosage."
+  },
+  {
+    "english": "restrain",
+    "turkish": "dizginlemek, kısıtlamak, kontrol altında tutmak",
+    "word_type": "Fiil",
+    "synonyms": "curb, restrict, hold back",
+    "difficulty": 2,
+    "example": "Central banks often raise benchmark interest rates to restrain rapid consumer price inflation."
+  },
+  {
+    "english": "retain",
+    "turkish": "muhafaza etmek, elinde tutmak, koruyabilmek",
+    "word_type": "Fiil",
+    "synonyms": "keep, preserve, maintain",
+    "difficulty": 2,
+    "example": "Clay-rich soils retain moisture far longer than coarse sandy soils during dry summer months."
+  },
+  {
+    "english": "reveal",
+    "turkish": "ortaya çıkarmak, göstermek, açığa vurmak",
+    "word_type": "Fiil",
+    "synonyms": "uncover, disclose, demonstrate",
+    "difficulty": 1,
+    "example": "High-resolution satellite imagery revealed previously uncharted archaeological settlements beneath the jungle canopy."
+  },
+  {
+    "english": "scrutinize",
+    "turkish": "titizlikle incelemek, mercek altına almak",
+    "word_type": "Fiil",
+    "synonyms": "examine closely, inspect, analyze",
+    "difficulty": 3,
+    "example": "Peer reviewers carefully scrutinize every statistical calculation before approving a manuscript for publication."
+  },
+  {
+    "english": "stimulate",
+    "turkish": "uyarmak, harekete geçirmek, canlandırmak",
+    "word_type": "Fiil",
+    "synonyms": "activate, spur, encourage",
+    "difficulty": 2,
+    "example": "Targeted tax incentives were introduced to stimulate private investment in renewable energy infrastructure."
+  },
+  {
+    "english": "substantiate",
+    "turkish": "kanıtlamak, delillerle doğrulamak",
+    "word_type": "Fiil",
+    "synonyms": "prove, validate, corroborate",
+    "difficulty": 3,
+    "example": "Additional longitudinal studies are required to substantiate the preliminary link between sleep loss and memory decline."
+  },
+  {
+    "english": "suppress",
+    "turkish": "baskılamak, bastırmak, engellemek",
+    "word_type": "Fiil",
+    "synonyms": "inhibit, restrain, curb",
+    "difficulty": 2,
+    "example": "Immunosuppressive medications are prescribed after organ transplants to suppress tissue rejection."
+  },
+  {
+    "english": "surpass",
+    "turkish": "aşmak, geçmek, geride bırakmak",
+    "word_type": "Fiil",
+    "synonyms": "exceed, outstrip, transcend",
+    "difficulty": 2,
+    "example": "Global renewable electricity capacity is projected to surpass coal-fired generation within the next decade."
+  },
+  {
+    "english": "sustain",
+    "turkish": "sürdürmek, desteklemek, beslemek / maruz kalmak",
+    "word_type": "Fiil",
+    "synonyms": "maintain, uphold, endure",
+    "difficulty": 2,
+    "example": "Coastal wetlands sustain a remarkably diverse community of migratory birds and juvenile fish."
+  },
+  {
+    "english": "terminate",
+    "turkish": "sonlandırmak, bitirmek, feshetmek",
+    "word_type": "Fiil",
+    "synonyms": "end, conclude, discontinue",
+    "difficulty": 2,
+    "example": "The ethics committee decided to terminate the clinical trial immediately after unexpected adverse events emerged."
+  },
+  {
+    "english": "thrive",
+    "turkish": "gelişmek, serpilmek, hızla büyümek",
+    "word_type": "Fiil",
+    "synonyms": "flourish, prosper, succeed",
+    "difficulty": 2,
+    "example": "Certain extremophile microorganisms thrive inside boiling hydrothermal vents on the deep ocean floor."
+  },
+  {
+    "english": "trigger",
+    "turkish": "tetiklemek, başlatmak, yol açmak",
+    "word_type": "Fiil",
+    "synonyms": "spark, initiate, induce",
+    "difficulty": 1,
+    "example": "Sudden shifts along underwater tectonic fault lines can trigger devastating Pacific tsunamis."
+  },
+  {
+    "english": "undergo",
+    "turkish": "geçirmek, maruz kalmak, tabi tutulmak",
+    "word_type": "Fiil",
+    "synonyms": "experience, go through, endure",
+    "difficulty": 2,
+    "example": "All newly synthesized pharmaceutical compounds must undergo rigorous multi-phase safety testing."
+  },
+  {
+    "english": "undermine",
+    "turkish": "zayıflatmak, baltalamak, temelini sarsmak",
+    "word_type": "Fiil",
+    "synonyms": "weaken, erode, subvert",
+    "difficulty": 2,
+    "example": "Chronic sleep deprivation can gradually undermine both immune defense and cognitive judgment."
+  },
+  {
+    "english": "utilize",
+    "turkish": "yararlanmak, kullanmak, değerlendirmek",
+    "word_type": "Fiil",
+    "synonyms": "use, employ, harness",
+    "difficulty": 1,
+    "example": "Modern desalination facilities utilize reverse osmosis membranes to convert seawater into potable water."
+  },
+  {
+    "english": "verify",
+    "turkish": "doğrulamak, teyit etmek, kanıtlamak",
+    "word_type": "Fiil",
+    "synonyms": "confirm, validate, authenticate",
+    "difficulty": 1,
+    "example": "Independent laboratories replicated the experiment to verify the accuracy of the original measurements."
+  },
+  {
+    "english": "withstand",
+    "turkish": "dayanmak, karşı koymak, direnmek",
+    "word_type": "Fiil",
+    "synonyms": "endure, resist, tolerate",
+    "difficulty": 2,
+    "example": "Reinforced concrete bridges in seismic zones are engineered to withstand severe lateral ground motion."
+  },
+  {
+    "english": "yield",
+    "turkish": "ürün/sonuç vermek, sağlamak / boyun eğmek",
+    "word_type": "Fiil",
+    "synonyms": "produce, generate, give way",
+    "difficulty": 2,
+    "example": "Recent excavations in central Anatolia have yielded invaluable evidence regarding Bronze Age trade networks."
   }
 ]

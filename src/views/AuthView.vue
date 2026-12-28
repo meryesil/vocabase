@@ -26,6 +26,10 @@ const regEmail = ref('')
 const regPassword = ref('')
 const showRegPw = ref(false)
 
+const pwHasMinLen = computed(() => regPassword.value.length >= 8)
+const pwHasLetter = computed(() => /[A-Za-zÇĞİÖŞÜçğıöşü]/.test(regPassword.value))
+const pwHasDigit = computed(() => /\d/.test(regPassword.value))
+
 function switchMode(target) {
   if (mode.value === target) return
   auth.clearError()
@@ -69,8 +73,12 @@ async function handleRegister() {
     auth.error = 'Lütfen geçerli bir e-posta adresi girin.'
     return
   }
-  if (regPassword.value.length < 6) {
-    auth.error = 'Şifreniz en az 6 karakterden oluşmalıdır.'
+  if (regPassword.value.length < 8) {
+    auth.error = 'Şifreniz en az 8 karakter uzunluğunda olmalıdır.'
+    return
+  }
+  if (!pwHasLetter.value || !pwHasDigit.value) {
+    auth.error = 'Şifreniz en az bir harf ve bir rakam içermelidir.'
     return
   }
 
@@ -250,19 +258,16 @@ async function handleRegister() {
                   </div>
 
                   <div class="form-group">
-                    <div class="pw-label-row">
-                      <label for="reg-password">Şifre</label>
-                      <span class="pw-inline-hint">En az 6 karakter</span>
-                    </div>
+                    <label for="reg-password">Şifre</label>
                     <div class="password-input-wrapper">
                       <input
                         id="reg-password"
                         v-model="regPassword"
                         :type="showRegPw ? 'text' : 'password'"
                         class="form-input compact-input password-input"
-                        placeholder="Harf ve rakam önerilir"
+                        placeholder="Şifrenizi belirleyin"
                         autocomplete="new-password"
-                        minlength="6"
+                        minlength="8"
                         required
                       />
                       <button
@@ -273,6 +278,20 @@ async function handleRegister() {
                       >
                         <AppIcon :name="showRegPw ? 'eye-off' : 'eye'" :size="16" />
                       </button>
+                    </div>
+                    <div class="pw-rules" aria-label="Şifre kuralları">
+                      <span class="pw-rule" :class="{ ok: pwHasMinLen }">
+                        <AppIcon name="check" :size="11" :stroke-width="2.6" />
+                        <span>En az 8 karakter</span>
+                      </span>
+                      <span class="pw-rule" :class="{ ok: pwHasLetter }">
+                        <AppIcon name="check" :size="11" :stroke-width="2.6" />
+                        <span>En az 1 harf</span>
+                      </span>
+                      <span class="pw-rule" :class="{ ok: pwHasDigit }">
+                        <AppIcon name="check" :size="11" :stroke-width="2.6" />
+                        <span>En az 1 rakam</span>
+                      </span>
                     </div>
                   </div>
 
@@ -547,10 +566,27 @@ async function handleRegister() {
   gap: 0.5rem;
 }
 
-.pw-inline-hint {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+.pw-rules {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.15rem;
+}
+
+.pw-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 500;
   color: var(--text-muted);
+  transition: color 0.15s ease;
+}
+
+.pw-rule.ok {
+  color: var(--success);
+  font-weight: 600;
 }
 
 .forgot-link {

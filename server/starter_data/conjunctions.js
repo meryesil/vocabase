@@ -1,9 +1,9 @@
 export const conjunctionsPack = {
   id: 'conjunctions',
   name: 'YÖKDİL & YDS Akademik Bağlaçlar Hazinesi',
-  description: 'Sınavlarda en çok sorulan zıtlık, neden-sonuç, koşul, amaç, zaman ve ekleme bağlaçları (60 Kelime)',
+  description: 'Sınavlarda en çok sorulan zıtlık, neden-sonuç, koşul, amaç, zaman, ekleme ve geçiş bağlaçları (72 Kalıp)',
   icon: 'link',
-  color: '#8b5cf6',
+  color: '#5b4b6b',
   words: [
     {
       english: 'nevertheless / nonetheless',
@@ -411,12 +411,12 @@ export const conjunctionsPack = {
       difficulty: 3
     },
     {
-      english: 'thanks to / owing to',
-      turkish: 'sayesinde, -in katkısıyla',
+      english: 'thanks to',
+      turkish: 'sayesinde, -in katkısıyla (olumlu neden)',
       word_type: 'Bağlaç (Olumlu Neden-Sonuç)',
-      synonyms: 'due to, by virtue of',
+      synonyms: 'owing to, due to, by virtue of',
       example: 'Thanks to advancements in robotic surgery, patients now experience significantly faster post-operative recovery times.',
-      notes: 'Genellikle olumlu ve faydalı bir sebebe atıfta bulunurken tercih edilir.',
+      notes: 'Genellikle olumlu ve faydalı bir sebebe atıfta bulunurken kullanılır; arkasından isim öbeği alır.',
       difficulty: 1
     },
     {
@@ -537,13 +537,121 @@ export const conjunctionsPack = {
       difficulty: 2
     },
     {
-      english: 'so as not to / lest',
-      turkish: '-memek için, olmasın diye',
+      english: 'so as not to / in order not to',
+      turkish: '-memek için, olmasın diye (olumsuz amaç)',
       word_type: 'Bağlaç (Olumsuz Amaç)',
-      synonyms: 'in order not to, to avoid -ing',
+      synonyms: 'lest, to avoid -ing',
       example: 'The surgeon handled the neural tissue with extreme precision so as not to cause permanent motor impairment.',
-      notes: 'Bir zarardan veya hatadan kaçınma amacıyla yapılan özenli eylemi anlatır.',
+      notes: 'Arkasından fiilin yalın hali (V1) gelir. "to not" yerine akademik İngilizcede "so as not to" veya "in order not to" kullanılır.',
       difficulty: 2
+    },
+    {
+      english: 'albeit',
+      turkish: '-sa da, gerçi, her ne kadar ... olsa da',
+      word_type: 'Bağlaç (Zıtlık)',
+      synonyms: 'although, even though, though',
+      example: 'The new renewable energy plant achieved steady output, albeit at a higher initial construction cost than expected.',
+      notes: 'Çok önemli YDS/YÖKDİL kuralı: Albeit arkasından tam cümle (özne+yüklem) ALMAZ; sıfat, zarf veya edat öbeği alır.',
+      difficulty: 3
+    },
+    {
+      english: 'given that',
+      turkish: '-diği göz önüne alındığında, mademki',
+      word_type: 'Bağlaç (Neden / Koşul)',
+      synonyms: 'considering that, seeing that, in view of the fact that',
+      example: 'Given that antibiotic resistance is accelerating globally, developing alternative antimicrobial therapies has become urgent.',
+      notes: 'Arkasından tam cümle (S+V) alır; "given" tek başına isim öbeği ile kullanılır.',
+      difficulty: 2
+    },
+    {
+      english: 'assuming that',
+      turkish: 'varsayarsak, -diğini kabul edersek',
+      word_type: 'Bağlaç (Koşul)',
+      synonyms: 'supposing that, provided that, on the assumption that',
+      example: 'Assuming that current funding levels remain stable, the observatory will complete the deep-sky survey by 2029.',
+      notes: 'Bir koşulu veya bilimsel varsayımı cümleye bağlar.',
+      difficulty: 2
+    },
+    {
+      english: 'so much so that',
+      turkish: 'öyle ki, o kadar ki',
+      word_type: 'Bağlaç (Derece / Sonuç)',
+      synonyms: 'to such an extent that, to the degree that',
+      example: 'Urban air quality deteriorated sharply during winter, so much so that local schools suspended outdoor activities.',
+      notes: 'Önceki cümledeki durumun aşırılığını ve doğurduğu sonucu vurgular.',
+      difficulty: 3
+    },
+    {
+      english: 'only if',
+      turkish: 'ancak ve ancak ... olursa, yalnızca ... şartıyla',
+      word_type: 'Bağlaç (Koşul)',
+      synonyms: 'provided that, on the sole condition that',
+      example: 'Coral ecosystems can recover from bleaching only if ocean surface temperatures stabilize for several consecutive years.',
+      notes: 'Cümle başına geldiğinde ana cümlede devrik yapı (inversion) gerektirir.',
+      difficulty: 2
+    },
+    {
+      english: 'no matter how / what',
+      turkish: 'ne kadar / ne olursa olsun',
+      word_type: 'Bağlaç (Zıtlık)',
+      synonyms: 'however, whatever, regardless of how',
+      example: 'No matter how advanced a forecasting model may be, localized microclimate anomalies remain difficult to predict.',
+      notes: 'No matter how arkasından sıfat veya zarf alır (no matter how difficult).',
+      difficulty: 2
+    },
+    {
+      english: 'prior to',
+      turkish: '-den önce, öncesinde',
+      word_type: 'Bağlaç (Zaman - İsim alır)',
+      synonyms: 'before, preceding, ahead of',
+      example: 'Prior to the invention of the printing press, scholarly manuscripts had to be copied painstakingly by hand.',
+      notes: 'Edat öbeğidir; arkasından isim veya Ving (gerund) gelir.',
+      difficulty: 1
+    },
+    {
+      english: 'in light of',
+      turkish: '-in ışığında, dikkate alındığında',
+      word_type: 'Bağlaç (Neden / Değerlendirme)',
+      synonyms: 'in view of, considering, taking into account',
+      example: 'In light of recent neuroimaging findings, researchers revised their earlier model of short-term memory consolidation.',
+      notes: 'Yeni bir kanıt veya veriye dayanarak alınan kararları ifade eder.',
+      difficulty: 2
+    },
+    {
+      english: 'in addition to',
+      turkish: '-e ek olarak, yanı sıra (isim alır)',
+      word_type: 'Bağlaç (Ekleme)',
+      synonyms: 'besides, as well as, apart from',
+      example: 'In addition to reducing greenhouse gas emissions, urban green corridors help lower summer street temperatures.',
+      notes: 'Arkasından tam cümle değil, isim veya Ving gelir ("in addition" ise cümle bağlar).',
+      difficulty: 1
+    },
+    {
+      english: 'not only ... but also',
+      turkish: 'sadece ... değil, aynı zamanda ...',
+      word_type: 'Bağlaç (İkili / Ekleme)',
+      synonyms: 'both ... and, as well as',
+      example: 'Deforestation not only destroys wildlife habitats but also disrupts regional rainfall patterns.',
+      notes: 'Not only cümle başına gelirse hemen ardından devrik yapı (inversion) kullanılır.',
+      difficulty: 1
+    },
+    {
+      english: 'whether ... or',
+      turkish: 'ister ... ister ..., ... olup olmadığı',
+      word_type: 'Bağlaç (İkili / Seçenek)',
+      synonyms: 'regardless of whether, either ... or',
+      example: 'The vaccine proved equally effective whether it was administered to adolescents or to elderly adults.',
+      notes: 'İki olasılığın da sonucu değiştirmediğini veya bir belirsizliği anlatır.',
+      difficulty: 1
+    },
+    {
+      english: 'on the one hand ... on the other hand',
+      turkish: 'bir yandan ... diğer yandan ...',
+      word_type: 'Bağlaç (Karşılaştırma / Zıtlık)',
+      synonyms: 'in contrast, whereas, conversely',
+      example: 'On the one hand, artificial intelligence accelerates diagnostic imaging; on the other hand, it raises strict data-privacy questions.',
+      notes: 'Bir konunun olumlu ve olumsuz iki yönünü dengeli biçimde karşılaştırır.',
+      difficulty: 1
     }
   ]
 }

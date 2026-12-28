@@ -15,7 +15,12 @@ import {
   scoreToRequiredCorrect,
   formatScore,
 } from '@/utils/examSchedule.js'
-import { SECTION_ICON_OPTIONS, resolveSectionIcon, cleanSectionName } from '@/utils/sectionIcons.js'
+import {
+  SECTION_ICON_OPTIONS,
+  resolveSectionIcon,
+  resolveSectionColor,
+  cleanSectionName,
+} from '@/utils/sectionIcons.js'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -24,13 +29,17 @@ const vocab = useVocabularyStore()
 const showModal = ref(false)
 const editingSectionId = ref(null)
 const showStarterModal = ref(false)
+const starterCategory = ref('all')
+const starterSearch = ref('')
+const previewPackId = ref(null)
+const previewWordSearch = ref('')
 const importingPackId = ref(null)
 const creatingSection = ref(false)
 const toast = ref({ message: '', type: 'success' })
 let toastTimer = null
 
-const newSection = ref({ name: '', description: '', icon: 'book', color: '#2563eb' })
-const colors = ['#2563eb', '#4f46e5', '#0284c7', '#0d9488', '#059669', '#d97706', '#dc2626', '#7c3aed']
+const newSection = ref({ name: '', description: '', icon: 'book', color: '#2c4a3e' })
+const colors = ['#2c4a3e', '#475569', '#6b5b47', '#3d5467', '#3f3f46', '#5d4d66', '#4a5d47', '#734945']
 
 const userExamGoal = computed(() => normalizeExamGoal(auth.user?.exam_goal || auth.user?.examGoal))
 const userExamField = computed(() => normalizeYokdilField(auth.user?.exam_field))
@@ -54,6 +63,76 @@ const sortedStarterPacks = computed(() => {
     return 0
   })
 })
+
+const totalStarterWords = computed(() =>
+  (vocab.starterPacks || []).reduce((acc, p) => acc + (p.words?.length || 0), 0)
+)
+
+const existingSectionNames = computed(
+  () => new Set((vocab.sections || []).map((s) => cleanSectionName(s.name).toLowerCase()))
+)
+
+const filteredStarterPacks = computed(() => {
+  let list = sortedStarterPacks.value
+  if (starterCategory.value !== 'all') {
+    list = list.filter((p) => (p.category || 'core') === starterCategory.value)
+  }
+  const q = starterSearch.value.trim().toLowerCase()
+  if (q) {
+    list = list.filter(
+      (p) =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.description || '').toLowerCase().includes(q) ||
+        (p.badge || '').toLowerCase().includes(q) ||
+        (p.words || []).some(
+          (w) =>
+            (w.english || '').toLowerCase().includes(q) ||
+            (w.turkish || '').toLowerCase().includes(q)
+        )
+    )
+  }
+  return list
+})
+
+const activePreviewPack = computed(
+  () => (vocab.starterPacks || []).find((p) => p.id === previewPackId.value) || null
+)
+
+const filteredPreviewWords = computed(() => {
+  const words = activePreviewPack.value?.words || []
+  const q = previewWordSearch.value.trim().toLowerCase()
+  if (!q) return words
+  return words.filter(
+    (w) =>
+      (w.english || '').toLowerCase().includes(q) ||
+      (w.turkish || '').toLowerCase().includes(q) ||
+      (w.synonyms || '').toLowerCase().includes(q) ||
+      (w.word_type || '').toLowerCase().includes(q)
+  )
+})
+
+function openStarterArchive() {
+  starterCategory.value = 'all'
+  starterSearch.value = ''
+  previewPackId.value = null
+  previewWordSearch.value = ''
+  showStarterModal.value = true
+}
+
+function closeStarterArchive() {
+  showStarterModal.value = false
+  previewPackId.value = null
+  previewWordSearch.value = ''
+}
+
+function openPackPreview(packId) {
+  previewPackId.value = packId
+  previewWordSearch.value = ''
+}
+
+function isPackAlreadyImported(pack) {
+  return existingSectionNames.value.has(cleanSectionName(pack?.name || '').toLowerCase())
+}
 
 const studyProfile = computed(() => {
   const u = auth.user
@@ -153,7 +232,7 @@ onMounted(async () => {
 
 function openCreateSectionModal() {
   editingSectionId.value = null
-  newSection.value = { name: '', description: '', icon: 'book', color: '#2563eb' }
+  newSection.value = { name: '', description: '', icon: 'book', color: '#2c4a3e' }
   showModal.value = true
 }
 
@@ -163,7 +242,7 @@ function openEditSectionModal(section) {
     name: cleanSectionName(section.name),
     description: section.description || '',
     icon: resolveSectionIcon(section.icon),
-    color: section.color || '#2563eb',
+    color: resolveSectionColor(section.color),
   }
   showModal.value = true
 }
@@ -183,7 +262,7 @@ async function saveSection() {
       await vocab.fetchStats()
       showToast(`"${cleanSectionName(created.name)}" bölümü oluşturuldu.`)
     }
-    newSection.value = { name: '', description: '', icon: 'book', color: '#2563eb' }
+    newSection.value = { name: '', description: '', icon: 'book', color: '#2c4a3e' }
   } catch (err) {
     showToast(err.message || 'Bölüm kaydedilemedi.', 'error')
   } finally {
@@ -195,7 +274,7 @@ async function handleImportPack(packId) {
   importingPackId.value = packId
   try {
     const sec = await vocab.importPack(packId)
-    showStarterModal.value = false
+    closeStarterArchive()
     showToast(`"${cleanSectionName(sec.name)}" (${sec.word_count} kelime) defterinize eklendi.`)
   } catch (err) {
     showToast(err.message || 'Paket eklenirken bir hata oluştu.', 'error')
@@ -448,20 +527,15 @@ async function removeSection(id) {
             <AppIcon name="package" :size="20" />
           </div>
           <div class="banner-info">
-            <h3>
-              Hazır {{ userExamLabel }}
-              <span v-if="userExamGoal === 'yokdil' && userFieldLabel">({{ userFieldLabel }})</span>
-              Kelime &amp; Bağlaç Paketleri
-            </h3>
+            <h3>Hazır YÖKDİL &amp; YDS Kelime Paketleri</h3>
             <p>
-              Sınavlarda sık çıkan akademik bağlaçları, fiilleri ve
-              {{ userFieldLabel ? `${userFieldLabel} alan` : 'alan' }} kelimelerini tek tıkla defterinize aktarın.
+              Doğrulanmış akademik bağlaçlar, fiiller, isimler, sıfat-zarflar, edat kalıpları ve alan kelimelerini önizleyip tek tıkla defterinize aktarın.
             </p>
           </div>
         </div>
-        <button type="button" class="btn btn-primary banner-btn" @click="showStarterModal = true">
+        <button type="button" class="btn btn-primary banner-btn" @click="openStarterArchive">
           <AppIcon name="plus" :size="15" />
-          <span>Paketleri İncele</span>
+          <span>Paketleri İncele ({{ vocab.starterPacks.length || 9 }})</span>
         </button>
       </div>
 
@@ -488,7 +562,7 @@ async function removeSection(id) {
               <AppIcon name="plus" :size="15" />
               <span>Yeni Bölüm Oluştur</span>
             </button>
-            <button type="button" class="btn btn-ghost" @click="showStarterModal = true">
+            <button type="button" class="btn btn-ghost" @click="openStarterArchive">
               <AppIcon name="package" :size="15" />
               <span>Hazır Paket Ekle</span>
             </button>
@@ -503,11 +577,8 @@ async function removeSection(id) {
             @click="router.push(`/section/${section.id}`)"
           >
             <div class="section-top">
-              <div
-                class="section-icon"
-                :style="{ borderColor: section.color || 'var(--border-strong)' }"
-              >
-                <AppIcon :name="resolveSectionIcon(section.icon)" :size="19" />
+              <div class="section-icon" :style="{ backgroundColor: resolveSectionColor(section.color) }">
+                <AppIcon :name="resolveSectionIcon(section.icon)" :size="18" />
               </div>
               <div class="section-card-tools">
                 <button
@@ -580,7 +651,18 @@ async function removeSection(id) {
                   />
                 </div>
                 <div class="form-group">
-                  <label>İkon</label>
+                  <div class="picker-head-row">
+                    <label>İkon ve Vurgu Rengi Önizleme</label>
+                    <span class="live-section-preview">
+                      <span
+                        class="live-preview-tile"
+                        :style="{ backgroundColor: resolveSectionColor(newSection.color) }"
+                      >
+                        <AppIcon :name="newSection.icon" :size="15" />
+                      </span>
+                      <span class="live-preview-name">{{ newSection.name.trim() || 'Örnek Bölüm' }}</span>
+                    </span>
+                  </div>
                   <div class="picker-row">
                     <button
                       v-for="ic in SECTION_ICON_OPTIONS"
@@ -588,6 +670,11 @@ async function removeSection(id) {
                       type="button"
                       class="picker-item"
                       :class="{ active: newSection.icon === ic.id }"
+                      :style="
+                        newSection.icon === ic.id
+                          ? { backgroundColor: resolveSectionColor(newSection.color), borderColor: 'transparent', color: '#f8faf9' }
+                          : {}
+                      "
                       :title="ic.label"
                       @click="newSection.icon = ic.id"
                     >
@@ -629,65 +716,205 @@ async function removeSection(id) {
       </Transition>
     </Teleport>
 
-    <!-- Starter Packs Modal -->
+    <!-- Starter Packs Archive Modal (Wide + Categorized + Live Word Preview) -->
     <Teleport to="body">
       <Transition name="fade">
-        <div v-if="showStarterModal" class="modal-overlay" @click.self="showStarterModal = false">
+        <div v-if="showStarterModal" class="modal-overlay" @click.self="closeStarterArchive">
           <div class="modal-frame starter-frame">
             <div class="modal starter-modal">
-              <div class="modal-header-row">
-                <div>
-                  <p class="modal-kicker">HAZIR ARŞİV</p>
-                  <h2>{{ userExamLabel }} Kelime Paketleri</h2>
-                </div>
-                <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showStarterModal = false">
-                  <AppIcon name="x" :size="18" />
-                </button>
-              </div>
-              <p class="modal-sub">
-                Aşağıdaki YÖKDİL ve YDS odaklı kelime paketlerinden dilediğinizi tek tıkla defterinize yeni bir bölüm olarak ekleyebilirsiniz.
-              </p>
-
-              <div class="packs-list">
-                <div
-                  v-for="pack in sortedStarterPacks"
-                  :key="pack.id"
-                  class="pack-card glass-card"
-                  :class="{ recommended: pack.id === recommendedPackId }"
-                >
-                  <div class="pack-top">
-                    <div
-                      class="pack-icon"
-                      :style="{ borderColor: pack.color || 'var(--border-strong)' }"
-                    >
-                      <AppIcon :name="resolveSectionIcon(pack.icon)" :size="19" />
-                    </div>
-                    <div class="pack-details">
-                      <div class="pack-title-row">
-                        <h4>{{ pack.name }}</h4>
-                        <span v-if="pack.id === recommendedPackId" class="rec-tag">Alanınıza Önerilen</span>
+              <!-- VIEW A: PACK PREVIEW / WORD INSPECTOR -->
+              <template v-if="activePreviewPack">
+                <div class="modal-header-row">
+                  <div class="preview-head-left">
+                    <button type="button" class="preview-back-btn" @click="previewPackId = null">
+                      <AppIcon name="arrow-left" :size="14" />
+                      <span>Tüm Paketlere Dön</span>
+                    </button>
+                    <div class="preview-title-block">
+                      <div
+                        class="pack-icon"
+                        :style="{ backgroundColor: resolveSectionColor(activePreviewPack.color) }"
+                      >
+                        <AppIcon :name="resolveSectionIcon(activePreviewPack.icon)" :size="18" />
                       </div>
-                      <p>{{ pack.description }}</p>
+                      <div>
+                        <p class="modal-kicker">{{ activePreviewPack.badge || 'HAZIR PAKET ÖNİZLEME' }}</p>
+                        <h2>{{ activePreviewPack.name }}</h2>
+                      </div>
                     </div>
                   </div>
-                  <div class="pack-actions">
-                    <span class="pack-badge">{{ pack.words.length }} kelime</span>
+                  <button type="button" class="modal-close-btn" aria-label="Kapat" @click="closeStarterArchive">
+                    <AppIcon name="x" :size="18" />
+                  </button>
+                </div>
+
+                <div class="preview-toolbar">
+                  <div class="starter-search-wrap">
+                    <AppIcon name="search" :size="14" class="starter-search-ic" />
+                    <input
+                      v-model="previewWordSearch"
+                      type="search"
+                      class="form-input starter-search-input"
+                      placeholder="Bu paketteki kelimelerde ara (İngilizce, Türkçe, eş anlam)..."
+                    />
+                  </div>
+                  <span class="pack-badge">{{ filteredPreviewWords.length }} / {{ activePreviewPack.words.length }} kelime</span>
+                </div>
+
+                <div class="preview-words-scroll">
+                  <div v-for="(w, idx) in filteredPreviewWords" :key="`${w.english}-${idx}`" class="pw-row">
+                    <div class="pw-top">
+                      <span class="pw-en">{{ w.english }}</span>
+                      <span class="pw-tr">{{ w.turkish }}</span>
+                      <span class="pw-type">{{ w.word_type || 'Genel' }}</span>
+                    </div>
+                    <p v-if="w.synonyms" class="pw-syn">
+                      <strong>Eş anlam:</strong> {{ w.synonyms }}
+                    </p>
+                    <p v-if="w.example" class="pw-ex">{{ w.example }}</p>
+                    <p v-if="w.notes" class="pw-note">{{ w.notes }}</p>
+                  </div>
+                  <p v-if="filteredPreviewWords.length === 0" class="pw-empty">
+                    Aramanızla eşleşen kelime bulunamadı.
+                  </p>
+                </div>
+
+                <div class="modal-actions preview-footer">
+                  <button type="button" class="btn btn-ghost" @click="previewPackId = null">
+                    <AppIcon name="arrow-left" :size="14" />
+                    <span>Paketlere Dön</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="importingPackId === activePreviewPack.id"
+                    @click="handleImportPack(activePreviewPack.id)"
+                  >
+                    <AppIcon v-if="importingPackId !== activePreviewPack.id" name="plus" :size="15" />
+                    <span>
+                      {{
+                        importingPackId === activePreviewPack.id
+                          ? 'Deftere Ekleniyor...'
+                          : `Deftere Ekle (${activePreviewPack.words.length} Kelime)`
+                      }}
+                    </span>
+                  </button>
+                </div>
+              </template>
+
+              <!-- VIEW B: ALL STARTER PACKS CATALOG -->
+              <template v-else>
+                <div class="modal-header-row">
+                  <div>
+                    <p class="modal-kicker">DOĞRULANMIŞ AKADEMİK ARŞİV · {{ vocab.starterPacks.length }} PAKET · {{ totalStarterWords }} KELİME</p>
+                    <h2>Hazır YÖKDİL &amp; YDS Kelime Paketleri</h2>
+                  </div>
+                  <button type="button" class="modal-close-btn" aria-label="Kapat" @click="closeStarterArchive">
+                    <AppIcon name="x" :size="18" />
+                  </button>
+                </div>
+                <p class="modal-sub">
+                  Her paket ÖSYM YÖKDİL ve YDS müfredatına göre mükerrer kayıtlar temizlenerek hazırlanmıştır. Eklemek istediğiniz paketin içeriğini önceden inceleyebilirsiniz.
+                </p>
+
+                <div class="starter-controls">
+                  <div class="starter-tabs" role="tablist">
                     <button
                       type="button"
-                      class="btn btn-primary btn-sm"
-                      :disabled="importingPackId === pack.id"
-                      @click="handleImportPack(pack.id)"
+                      class="starter-tab"
+                      :class="{ active: starterCategory === 'all' }"
+                      @click="starterCategory = 'all'"
                     >
-                      <AppIcon v-if="importingPackId !== pack.id" name="plus" :size="14" />
-                      <span>{{ importingPackId === pack.id ? 'Ekleniyor...' : 'Deftere Ekle' }}</span>
+                      Tümü ({{ sortedStarterPacks.length }})
+                    </button>
+                    <button
+                      type="button"
+                      class="starter-tab"
+                      :class="{ active: starterCategory === 'core' }"
+                      @click="starterCategory = 'core'"
+                    >
+                      Sınav Çekirdeği
+                    </button>
+                    <button
+                      type="button"
+                      class="starter-tab"
+                      :class="{ active: starterCategory === 'field' }"
+                      @click="starterCategory = 'field'"
+                    >
+                      YÖKDİL Alanları
                     </button>
                   </div>
-                </div>
-              </div>
 
-              <div class="modal-actions">
-                <button type="button" class="btn btn-ghost" @click="showStarterModal = false">Kapat</button>
-              </div>
+                  <div class="starter-search-wrap">
+                    <AppIcon name="search" :size="14" class="starter-search-ic" />
+                    <input
+                      v-model="starterSearch"
+                      type="search"
+                      class="form-input starter-search-input"
+                      placeholder="Paket veya kelime ara..."
+                    />
+                  </div>
+                </div>
+
+                <div class="packs-grid">
+                  <div
+                    v-for="pack in filteredStarterPacks"
+                    :key="pack.id"
+                    class="pack-card glass-card"
+                    :class="{ recommended: pack.id === recommendedPackId }"
+                  >
+                    <div class="pack-card-head">
+                      <div
+                        class="pack-icon"
+                        :style="{ backgroundColor: resolveSectionColor(pack.color) }"
+                      >
+                        <AppIcon :name="resolveSectionIcon(pack.icon)" :size="18" />
+                      </div>
+                      <div class="pack-meta-tags">
+                        <span class="pack-cat-label">{{ pack.badge || 'YDS & YÖKDİL' }}</span>
+                        <span v-if="pack.id === recommendedPackId" class="rec-tag">Alanınıza Önerilen</span>
+                        <span v-else-if="isPackAlreadyImported(pack)" class="imported-tag">Defterinizde</span>
+                      </div>
+                    </div>
+
+                    <div class="pack-details">
+                      <h4>{{ pack.name }}</h4>
+                      <p>{{ pack.description }}</p>
+                    </div>
+
+                    <div class="pack-actions">
+                      <span class="pack-badge">{{ pack.words.length }} kelime</span>
+                      <div class="pack-btn-group">
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          @click="openPackPreview(pack.id)"
+                        >
+                          <AppIcon name="eye" :size="13" />
+                          <span>Önizle</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          :disabled="importingPackId === pack.id"
+                          @click="handleImportPack(pack.id)"
+                        >
+                          <AppIcon v-if="importingPackId !== pack.id" name="plus" :size="13" />
+                          <span>{{ importingPackId === pack.id ? 'Ekleniyor...' : 'Ekle' }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p v-if="filteredStarterPacks.length === 0" class="pw-empty">
+                  Aramanızla eşleşen hazır paket bulunamadı.
+                </p>
+
+                <div class="modal-actions">
+                  <button type="button" class="btn btn-ghost" @click="closeStarterArchive">Kapat</button>
+                </div>
+              </template>
             </div>
           </div>
         </div>
@@ -986,20 +1213,25 @@ async function removeSection(id) {
   border-color: var(--border-strong);
 }
 
-/* Deep Botanical Pine-Slate Countdown Card */
+/* Warm Editorial Linen Countdown Card */
 .countdown-hero-card {
   position: relative;
   border-radius: var(--radius);
-  background: linear-gradient(155deg, #182823 0%, #0f1a16 100%);
-  border: 1px solid rgba(217, 204, 180, 0.18);
-  color: #f6f4ee;
+  background: linear-gradient(155deg, #f4f0e8 0%, #eae3d6 100%);
+  border: 1px solid #dcd3c3;
+  color: #17221d;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 14px 34px -14px rgba(14, 24, 20, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 10px 26px -14px rgba(28, 24, 18, 0.14);
 }
 
-.countdown-hero-card:hover {
-  border-color: rgba(217, 204, 180, 0.3);
+[data-theme="dark"] .countdown-hero-card {
+  background: linear-gradient(155deg, #1b1a17 0%, #141311 100%);
+  border-color: rgba(214, 200, 174, 0.2);
+  color: #f4f1ea;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 14px 32px -14px rgba(0, 0, 0, 0.65);
 }
 
 .ch-top {
@@ -1012,20 +1244,30 @@ async function removeSection(id) {
 .ch-kicker {
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
-  color: #d6c8ae;
+  color: #635b4e;
+}
+
+[data-theme="dark"] .ch-kicker {
+  color: #c6b9a1;
 }
 
 .ch-exam-code {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   font-weight: 700;
-  color: #f6f4ee;
+  color: #17221d;
   padding: 0.2rem 0.58rem;
   border-radius: 6px;
-  background: rgba(217, 204, 180, 0.1);
-  border: 1px solid rgba(217, 204, 180, 0.22);
+  background: #fcfbf8;
+  border: 1px solid #dfd6c6;
+}
+
+[data-theme="dark"] .ch-exam-code {
+  color: #f4f1ea;
+  background: rgba(214, 200, 174, 0.1);
+  border-color: rgba(214, 200, 174, 0.22);
 }
 
 .ch-clock {
@@ -1044,8 +1286,14 @@ async function removeSection(id) {
   justify-content: center;
   padding: 0.62rem 0.4rem;
   border-radius: 9px;
+  background: #fcfbf8;
+  border: 1px solid #e2dacb;
+  box-shadow: 0 1px 2px rgba(28, 24, 18, 0.04);
+}
+
+[data-theme="dark"] .ch-unit {
   background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(217, 204, 180, 0.12);
+  border-color: rgba(214, 200, 174, 0.14);
 }
 
 .ch-digits {
@@ -1053,8 +1301,12 @@ async function removeSection(id) {
   font-size: 1.55rem;
   font-weight: 700;
   line-height: 1;
-  color: #f6f4ee;
+  color: #16241e;
   font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .ch-digits {
+  color: #f6f3ec;
 }
 
 .ch-lbl {
@@ -1062,15 +1314,19 @@ async function removeSection(id) {
   font-size: 0.61rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #a3b5ad;
+  color: #756d5f;
   margin-top: 0.32rem;
+}
+
+[data-theme="dark"] .ch-lbl {
+  color: #a69d8c;
 }
 
 .ch-colon {
   font-family: var(--font-mono);
   font-size: 1.1rem;
   font-weight: 700;
-  color: #5a7066;
+  color: #a59b8a;
 }
 
 .ch-foot {
@@ -1078,11 +1334,15 @@ async function removeSection(id) {
   align-items: center;
   gap: 0.45rem;
   font-size: 0.8rem;
-  color: #c5d1cb;
+  color: #5b5448;
+}
+
+[data-theme="dark"] .ch-foot {
+  color: #b7ae9c;
 }
 
 .ch-est {
-  color: #93a69e;
+  opacity: 0.78;
   font-size: 0.75rem;
 }
 
@@ -1300,10 +1560,12 @@ async function removeSection(id) {
   justify-content: center;
   width: 42px;
   height: 42px;
-  border-radius: 10px;
-  background: var(--bg-elevated);
-  border: 1.5px solid var(--border-strong);
-  color: var(--text-primary);
+  border-radius: 11px;
+  background: #2c4a3e;
+  color: #f8faf9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 5px 12px rgba(15, 23, 42, 0.14);
 }
 
 .section-card-tools {
@@ -1451,7 +1713,7 @@ async function removeSection(id) {
 }
 
 .starter-frame {
-  max-width: 720px;
+  max-width: 980px;
 }
 
 [data-theme="light"] .modal-frame {
@@ -1515,93 +1777,358 @@ async function removeSection(id) {
   line-height: 1.55;
 }
 
-.packs-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  margin-bottom: 1.4rem;
-}
-
-.pack-card {
-  padding: 1.15rem;
+.starter-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
+  margin-bottom: 1.2rem;
   flex-wrap: wrap;
+}
+
+.starter-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+}
+
+.starter-tab {
+  padding: 0.38rem 0.78rem;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.starter-tab:hover {
+  color: var(--text-primary);
+}
+
+.starter-tab.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.starter-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+}
+
+.starter-search-ic {
+  position: absolute;
+  left: 0.8rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.starter-search-input {
+  padding-left: 2.2rem !important;
+  height: 36px;
+  font-size: 0.84rem;
+}
+
+.packs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.25rem;
+}
+
+.pack-card {
+  padding: 1.15rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
 }
 
 .pack-card.recommended {
   border-color: var(--border-strong);
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid #2c4a3e;
 }
 
-.pack-top {
+.pack-card-head {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  flex: 1;
-  min-width: 240px;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .pack-icon {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  background: var(--bg-elevated);
-  border: 1.5px solid var(--border-strong);
-  color: var(--text-primary);
+  background: #2c4a3e;
+  color: #f8faf9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 10px rgba(15, 23, 42, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.pack-title-row {
+.pack-meta-tags {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
-  margin-bottom: 0.2rem;
+  justify-content: flex-end;
+}
+
+.pack-cat-label {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pack-details {
+  flex: 1;
 }
 
 .pack-details h4 {
-  font-size: 0.975rem;
+  font-size: 0.96rem;
   font-weight: 700;
+  margin-bottom: 0.3rem;
+  line-height: 1.32;
 }
 
 .rec-tag {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
-  padding: 0.14rem 0.5rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 5px;
+  background: #f4f0e8;
+  border: 1px solid #dcd3c3;
+  color: #17221d;
+}
+
+[data-theme="dark"] .rec-tag {
+  background: #1b1a17;
+  border-color: rgba(214, 200, 174, 0.26);
+  color: #efe9dc;
+}
+
+.imported-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 0.15rem 0.48rem;
   border-radius: 5px;
   background: var(--bg-primary);
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
 }
 
 .pack-details p {
-  font-size: 0.825rem;
+  font-size: 0.815rem;
   color: var(--text-secondary);
-  line-height: 1.45;
+  line-height: 1.48;
 }
 
 .pack-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+.pack-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .pack-badge {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   color: var(--text-secondary);
   font-weight: 600;
   background: var(--bg-primary);
   border: 1px solid var(--border);
-  padding: 0.24rem 0.6rem;
+  padding: 0.22rem 0.58rem;
   border-radius: 6px;
+}
+
+/* PACK WORD PREVIEW INSPECTOR */
+.preview-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.preview-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0;
+}
+
+.preview-back-btn:hover {
+  color: var(--text-primary);
+}
+
+.preview-title-block {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.preview-toolbar .starter-search-wrap {
+  max-width: 460px;
+}
+
+.preview-words-scroll {
+  max-height: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  padding: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.pw-row {
+  padding: 0.78rem 0.95rem;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.pw-top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.pw-en {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.pw-tr {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.pw-type {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  padding: 0.14rem 0.45rem;
+  border-radius: 5px;
+}
+
+.pw-syn {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.pw-ex {
+  font-size: 0.815rem;
+  color: var(--text-secondary);
+  line-height: 1.48;
+  font-style: italic;
+}
+
+.pw-note {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  border-left: 2px solid var(--border-strong);
+  padding-left: 0.55rem;
+  margin-top: 0.15rem;
+}
+
+.pw-empty {
+  text-align: center;
+  padding: 1.75rem 1rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.preview-footer {
+  justify-content: space-between;
+}
+
+.picker-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.live-section-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.22rem 0.6rem 0.22rem 0.25rem;
+  border-radius: 9px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+}
+
+.live-preview-tile {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: #f8faf9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.live-preview-name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modal-form {
@@ -1700,6 +2227,15 @@ async function removeSection(id) {
 
   .sections-grid {
     grid-template-columns: 1fr;
+  }
+
+  .packs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .starter-search-wrap {
+    max-width: none;
+    width: 100%;
   }
 }
 
