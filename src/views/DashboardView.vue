@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth.js'
 import { useVocabularyStore } from '@/stores/vocabulary.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { confirmDialog } from '@/composables/useConfirm.js'
 import {
   getExamLabel,
   getYokdilFieldLabel,
@@ -46,6 +47,15 @@ const userExamField = computed(() => normalizeYokdilField(auth.user?.exam_field)
 const userExamLabel = computed(() => getExamLabel(userExamGoal.value))
 const userFieldLabel = computed(() => getYokdilFieldLabel(userExamField.value))
 const recommendedPackId = computed(() => getRecommendedPackId(userExamGoal.value, userExamField.value))
+
+const todayDateLabel = computed(() =>
+  new Intl.DateTimeFormat('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    weekday: 'long',
+  }).format(new Date())
+)
 
 const learnedPercent = computed(() => {
   const total = vocab.stats?.totalWords || 0
@@ -284,7 +294,16 @@ async function handleImportPack(packId) {
 }
 
 async function removeSection(id) {
-  if (!confirm('Bu bölümü ve içindeki tüm kelimeleri silmek istediğinize emin misiniz?')) return
+  const target = (vocab.sections || []).find((s) => Number(s.id) === Number(id))
+  const ok = await confirmDialog({
+    title: 'Defter Bölümünü Sil',
+    message: target
+      ? `"${cleanSectionName(target.name)}" bölümünü ve içindeki tüm kelimeleri kalıcı olarak silmek istediğinize emin misiniz?`
+      : 'Bu bölümü ve içindeki tüm kelimeleri silmek istediğinize emin misiniz?',
+    confirmText: 'Evet, Sil',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await vocab.deleteSection(id)
     await vocab.fetchStats()
@@ -310,25 +329,29 @@ async function removeSection(id) {
     </Transition>
 
     <div class="container dashboard-content">
-      <!-- Editorial Header -->
+      <!-- Editorial Candidate Header -->
       <header class="dash-header">
         <div class="dash-title-col">
-          <div class="dash-meta-line">
-            <span class="meta-strong">{{ userExamLabel }}</span>
-            <template v-if="userExamGoal === 'yokdil' && userFieldLabel">
-              <span class="meta-sep">/</span>
-              <span>{{ userFieldLabel }}</span>
-            </template>
-            <template v-if="auth.user?.target_score">
-              <span class="meta-sep">·</span>
-              <span class="meta-mono">Hedef {{ formatScore(auth.user.target_score) }} Puan</span>
-            </template>
+          <span class="dash-date-kicker">{{ todayDateLabel }}</span>
+          <h1>Merhaba, {{ auth.user?.display_name }}</h1>
+          <div class="dash-badge-row">
+            <span class="exam-pill">
+              <span class="exam-pill-mark"></span>
+              <span>{{ userExamLabel }}</span>
+              <template v-if="userExamGoal === 'yokdil' && userFieldLabel">
+                <span class="pill-dot">·</span>
+                <span>{{ userFieldLabel }}</span>
+              </template>
+            </span>
+            <span v-if="auth.user?.target_score" class="target-pill-linen">
+              <AppIcon name="target" :size="12" />
+              <span>Hedef {{ formatScore(auth.user.target_score) }} Puan</span>
+            </span>
             <RouterLink to="/profile" class="meta-edit-link">
               <AppIcon name="edit" :size="12" />
               <span>Düzenle</span>
             </RouterLink>
           </div>
-          <h1>Merhaba, {{ auth.user?.display_name }}</h1>
         </div>
 
         <div class="header-actions">
@@ -403,8 +426,8 @@ async function removeSection(id) {
 
           <div class="ch-foot">
             <AppIcon name="calendar" :size="13" />
-            <span>{{ nextExam.formattedDate }} · 10:15 (TSİ)</span>
-            <span v-if="nextExam.estimated" class="ch-est">(Tahmini)</span>
+            <span>{{ nextExam.formattedDate }} · 10:15</span>
+            <span v-if="nextExam.estimated" class="ch-est">· Tahmini</span>
           </div>
         </div>
 
@@ -574,6 +597,7 @@ async function removeSection(id) {
             v-for="section in vocab.sections"
             :key="section.id"
             class="section-card glass-card"
+            :style="{ borderTopColor: resolveSectionColor(section.color) }"
             @click="router.push(`/section/${section.id}`)"
           >
             <div class="section-top">
@@ -964,67 +988,109 @@ async function removeSection(id) {
   color: var(--text-primary);
 }
 
-/* Editorial Header */
+/* Editorial Candidate Header */
 .dash-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 1.5rem;
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.85rem;
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
-.dash-meta-line {
+.dash-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.dash-date-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dash-header h1 {
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.dash-badge-row {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  margin-bottom: 0.45rem;
+  margin-top: 0.18rem;
 }
 
-.meta-strong {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+.exam-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.66rem;
+  border-radius: 7px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
   color: var(--text-primary);
-}
-
-.meta-mono {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: var(--text-primary);
 }
 
-.meta-sep {
-  color: var(--border-strong);
+.exam-pill-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #162922;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .exam-pill-mark {
+  background: #d6c8ae;
+}
+
+.pill-dot {
+  color: var(--text-muted);
+}
+
+.target-pill-linen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.24rem 0.64rem;
+  border-radius: 7px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
 }
 
 .meta-edit-link {
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  color: var(--text-muted);
-  padding: 0.15rem 0.45rem;
-  border-radius: 6px;
-  margin-left: 0.2rem;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  color: var(--text-secondary);
+  padding: 0.23rem 0.58rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .meta-edit-link:hover {
   color: var(--text-primary);
-  background: var(--accent-soft);
-}
-
-.dash-header h1 {
-  font-size: clamp(1.6rem, 3.2vw, 2rem);
-  font-weight: 800;
-  line-height: 1.15;
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
 }
 
 .header-actions {
@@ -1213,25 +1279,16 @@ async function removeSection(id) {
   border-color: var(--border-strong);
 }
 
-/* Warm Editorial Linen Countdown Card */
+/* Crisp Porcelain + Deep Pine Header Strip Countdown Card */
 .countdown-hero-card {
   position: relative;
   border-radius: var(--radius);
-  background: linear-gradient(155deg, #f4f0e8 0%, #eae3d6 100%);
-  border: 1px solid #dcd3c3;
-  color: #17221d;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 10px 26px -14px rgba(28, 24, 18, 0.14);
-}
-
-[data-theme="dark"] .countdown-hero-card {
-  background: linear-gradient(155deg, #1b1a17 0%, #141311 100%);
-  border-color: rgba(214, 200, 174, 0.2);
-  color: #f4f1ea;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 14px 32px -14px rgba(0, 0, 0, 0.65);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
 }
 
 .ch-top {
@@ -1239,35 +1296,28 @@ async function removeSection(id) {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  padding: 0.8rem 1.25rem;
+  background: linear-gradient(155deg, #1a3128 0%, #13241d 100%);
+  border-bottom: 1px solid rgba(214, 200, 174, 0.2);
 }
 
 .ch-kicker {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #635b4e;
-}
-
-[data-theme="dark"] .ch-kicker {
-  color: #c6b9a1;
+  color: rgba(244, 241, 234, 0.84);
 }
 
 .ch-exam-code {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 700;
-  color: #17221d;
-  padding: 0.2rem 0.58rem;
+  color: #f6f4ee;
+  padding: 0.18rem 0.54rem;
   border-radius: 6px;
-  background: #fcfbf8;
-  border: 1px solid #dfd6c6;
-}
-
-[data-theme="dark"] .ch-exam-code {
-  color: #f4f1ea;
-  background: rgba(214, 200, 174, 0.1);
-  border-color: rgba(214, 200, 174, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(214, 200, 174, 0.24);
 }
 
 .ch-clock {
@@ -1275,7 +1325,7 @@ async function removeSection(id) {
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem;
-  padding: 0.45rem 0;
+  padding: 1.05rem 1.25rem 0.75rem;
 }
 
 .ch-unit {
@@ -1286,14 +1336,8 @@ async function removeSection(id) {
   justify-content: center;
   padding: 0.62rem 0.4rem;
   border-radius: 9px;
-  background: #fcfbf8;
-  border: 1px solid #e2dacb;
-  box-shadow: 0 1px 2px rgba(28, 24, 18, 0.04);
-}
-
-[data-theme="dark"] .ch-unit {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(214, 200, 174, 0.14);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
 }
 
 .ch-digits {
@@ -1301,44 +1345,33 @@ async function removeSection(id) {
   font-size: 1.55rem;
   font-weight: 700;
   line-height: 1;
-  color: #16241e;
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
-}
-
-[data-theme="dark"] .ch-digits {
-  color: #f6f3ec;
 }
 
 .ch-lbl {
   font-family: var(--font-mono);
-  font-size: 0.61rem;
+  font-size: 0.6rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #756d5f;
-  margin-top: 0.32rem;
-}
-
-[data-theme="dark"] .ch-lbl {
-  color: #a69d8c;
+  color: var(--text-muted);
+  margin-top: 0.3rem;
 }
 
 .ch-colon {
   font-family: var(--font-mono);
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: #a59b8a;
+  color: var(--border-strong);
 }
 
 .ch-foot {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.8rem;
-  color: #5b5448;
-}
-
-[data-theme="dark"] .ch-foot {
-  color: #b7ae9c;
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+  padding: 0 1.25rem 1.05rem;
 }
 
 .ch-est {
@@ -1537,6 +1570,7 @@ async function removeSection(id) {
 
 .section-card {
   padding: 1.45rem;
+  border-top: 3px solid #2c4a3e;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -1911,15 +1945,14 @@ async function removeSection(id) {
   font-weight: 700;
   padding: 0.15rem 0.5rem;
   border-radius: 5px;
-  background: #f4f0e8;
-  border: 1px solid #dcd3c3;
-  color: #17221d;
+  background: #162922;
+  color: #f6f4ee;
 }
 
 [data-theme="dark"] .rec-tag {
-  background: #1b1a17;
-  border-color: rgba(214, 200, 174, 0.26);
-  color: #efe9dc;
+  background: #233830;
+  border: 1px solid rgba(214, 200, 174, 0.24);
+  color: #f4f1ea;
 }
 
 .imported-tag {
@@ -2236,6 +2269,12 @@ async function removeSection(id) {
   .starter-search-wrap {
     max-width: none;
     width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .dash-header h1 {
+    font-size: 1.38rem;
   }
 }
 

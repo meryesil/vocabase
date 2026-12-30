@@ -4,6 +4,21 @@ import { useTheme } from '@/composables/useTheme.js'
 import AppIcon from '@/components/AppIcon.vue'
 import { getNextExam } from '@/utils/examSchedule.js'
 
+const ribbonWords = [
+  { en: 'nevertheless', tr: 'buna rağmen' },
+  { en: 'corroborate', tr: 'doğrulamak' },
+  { en: 'mitigate', tr: 'hafifletmek' },
+  { en: 'discrepancy', tr: 'tutarsızlık' },
+  { en: 'substantiate', tr: 'kanıtlamak' },
+  { en: 'prevalent', tr: 'yaygın' },
+  { en: 'feasible', tr: 'uygulanabilir' },
+  { en: 'notwithstanding', tr: '-e karşın' },
+  { en: 'fluctuate', tr: 'dalgalanmak' },
+  { en: 'resilient', tr: 'dirençli' },
+  { en: 'ubiquitous', tr: 'her yerde bulunan' },
+  { en: 'repercussion', tr: 'yankı, sonuç' },
+]
+
 const router = useRouter()
 const { theme, toggleTheme } = useTheme()
 
@@ -118,7 +133,7 @@ const features = [
                 <div v-if="nextYokdil" class="schedule-row">
                   <div class="sr-left">
                     <span class="exam-code">{{ nextYokdil.label }}</span>
-                    <span class="exam-date">{{ nextYokdil.formattedDate }} · 10:15 (TSİ)</span>
+                    <span class="exam-date">{{ nextYokdil.formattedDate }} · 10:15</span>
                   </div>
                   <div class="days-box">
                     <span class="days-num">{{ daysUntil(nextYokdil.targetMs) }}</span>
@@ -129,7 +144,7 @@ const features = [
                 <div v-if="nextYds" class="schedule-row">
                   <div class="sr-left">
                     <span class="exam-code">{{ nextYds.label }}</span>
-                    <span class="exam-date">{{ nextYds.formattedDate }} · 10:15 (TSİ)</span>
+                    <span class="exam-date">{{ nextYds.formattedDate }} · 10:15</span>
                   </div>
                   <div class="days-box">
                     <span class="days-num">{{ daysUntil(nextYds.targetMs) }}</span>
@@ -137,18 +152,23 @@ const features = [
                   </div>
                 </div>
               </div>
-
-              <div class="schedule-foot">
-                <span>80 soru</span>
-                <span class="foot-sep">·</span>
-                <span>Her doğru 1,25 puan</span>
-                <span class="foot-sep">·</span>
-                <span>Yanlış doğruyu götürmez</span>
-              </div>
             </div>
           </aside>
         </div>
       </section>
+
+      <!-- Calm Editorial Academic Lexicon Strip -->
+      <div class="lexicon-ribbon" aria-hidden="true">
+        <div class="lr-track">
+          <div v-for="copy in 2" :key="copy" class="lr-group">
+            <span v-for="w in ribbonWords" :key="`${copy}-${w.en}`" class="lr-item">
+              <span class="lr-en">{{ w.en }}</span>
+              <span class="lr-tr">{{ w.tr }}</span>
+              <span class="lr-sep">·</span>
+            </span>
+          </div>
+        </div>
+      </div>
 
       <section class="features">
         <div class="container">
@@ -263,6 +283,7 @@ const features = [
 
 .hero {
   position: relative;
+  z-index: 1;
   padding: 4.75rem 0 4rem;
   border-bottom: 1px solid var(--border);
   overflow: hidden;
@@ -272,13 +293,85 @@ const features = [
   position: absolute;
   inset: 0;
   background-image:
+    radial-gradient(ellipse 46% 58% at 78% 42%, rgba(22, 41, 34, 0.08), transparent 72%),
     linear-gradient(to right, var(--border) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-  background-size: 56px 56px;
-  opacity: 0.35;
-  mask-image: radial-gradient(ellipse 75% 80% at 50% 35%, #000 10%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 35%, #000 10%, transparent 80%);
+  background-size: 100% 100%, 56px 56px, 56px 56px;
+  opacity: 0.55;
+  mask-image: radial-gradient(ellipse 80% 85% at 50% 40%, #000 15%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 85% at 50% 40%, #000 15%, transparent 82%);
   pointer-events: none;
+}
+
+[data-theme="dark"] .hero-grid-bg {
+  background-image:
+    radial-gradient(ellipse 46% 58% at 78% 42%, rgba(214, 200, 174, 0.06), transparent 72%),
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+}
+
+/* Dedicated Calm Editorial Lexicon Ribbon */
+.lexicon-ribbon {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  padding: 0.85rem 0;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+.lr-track {
+  display: flex;
+  width: max-content;
+  animation: ribbon-scroll 65s linear infinite;
+}
+
+.lr-group {
+  display: flex;
+  align-items: center;
+}
+
+.lr-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding-right: 1.5rem;
+  white-space: nowrap;
+}
+
+.lr-en {
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.lr-tr {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.lr-sep {
+  color: var(--border-strong);
+  margin-left: 0.9rem;
+}
+
+@keyframes ribbon-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lr-track {
+    animation: none;
+  }
 }
 
 .hero-grid {
@@ -332,8 +425,10 @@ const features = [
   flex-wrap: wrap;
 }
 
-/* Serene Botanical Sage-Mist ÖSYM Schedule Card */
+/* Crisp Porcelain + Deep Pine Header ÖSYM Schedule Card */
 .schedule-frame {
+  position: relative;
+  z-index: 1;
   padding: 5px;
   border-radius: 18px;
   background: var(--bg-elevated);
@@ -342,34 +437,22 @@ const features = [
 }
 
 .schedule-card {
-  padding: 1.45rem;
   border-radius: 13px;
-  background: linear-gradient(155deg, #f4f0e8 0%, #eae3d6 100%);
-  border: 1px solid #dcd3c3;
-  color: #17221d;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   display: flex;
   flex-direction: column;
-  gap: 1.05rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
-}
-
-[data-theme="dark"] .schedule-card {
-  background: linear-gradient(155deg, #1b1a17 0%, #141311 100%);
-  border-color: rgba(214, 200, 174, 0.2);
-  color: #f4f1ea;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
 }
 
 .schedule-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(28, 24, 18, 0.1);
-}
-
-[data-theme="dark"] .schedule-head {
-  border-bottom-color: rgba(214, 200, 174, 0.14);
+  padding: 0.95rem 1.25rem;
+  background: linear-gradient(155deg, #1a3128 0%, #13241d 100%);
+  border-bottom: 1px solid rgba(214, 200, 174, 0.2);
 }
 
 .schedule-kicker {
@@ -377,25 +460,18 @@ const features = [
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.09em;
-  color: #635b4e;
-}
-
-[data-theme="dark"] .schedule-kicker {
-  color: #c6b9a1;
+  color: #f4f1ea;
 }
 
 .schedule-ic {
-  color: #756d5f;
-}
-
-[data-theme="dark"] .schedule-ic {
-  color: #a69d8c;
+  color: #d6c8ae;
 }
 
 .schedule-list {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+  padding: 1.15rem 1.25rem 1.25rem;
 }
 
 .schedule-row {
@@ -403,16 +479,10 @@ const features = [
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.88rem 1rem;
+  padding: 0.9rem 1rem;
   border-radius: 10px;
-  background: #fcfbf8;
-  border: 1px solid #e2dacb;
-  box-shadow: 0 1px 2px rgba(28, 24, 18, 0.04);
-}
-
-[data-theme="dark"] .schedule-row {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(214, 200, 174, 0.14);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
 }
 
 .exam-code {
@@ -420,23 +490,15 @@ const features = [
   font-family: var(--font-mono);
   font-size: 0.92rem;
   font-weight: 700;
-  color: #16241e;
+  color: var(--text-primary);
   letter-spacing: 0.01em;
-}
-
-[data-theme="dark"] .exam-code {
-  color: #f6f3ec;
 }
 
 .exam-date {
   display: block;
   font-size: 0.79rem;
-  color: #6b6356;
+  color: var(--text-secondary);
   margin-top: 0.16rem;
-}
-
-[data-theme="dark"] .exam-date {
-  color: #a69d8c;
 }
 
 .days-box {
@@ -445,29 +507,24 @@ const features = [
   align-items: center;
   justify-content: center;
   min-width: 64px;
-  padding: 0.42rem 0.65rem;
+  padding: 0.44rem 0.68rem;
   border-radius: 8px;
-  background: #f2ede3;
-  border: 1px solid #dbd1bf;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
   flex-shrink: 0;
-}
-
-[data-theme="dark"] .days-box {
-  background: rgba(214, 200, 174, 0.1);
-  border-color: rgba(214, 200, 174, 0.22);
 }
 
 .days-num {
   font-family: var(--font-mono);
-  font-size: 1.12rem;
+  font-size: 1.14rem;
   font-weight: 700;
   line-height: 1;
-  color: #16241e;
+  color: #162922;
   font-variant-numeric: tabular-nums;
 }
 
 [data-theme="dark"] .days-num {
-  color: #f6f3ec;
+  color: #f4f1ea;
 }
 
 .days-lbl {
@@ -475,36 +532,13 @@ const features = [
   font-size: 0.58rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  color: #756d5f;
+  color: var(--text-muted);
   margin-top: 0.22rem;
 }
 
-[data-theme="dark"] .days-lbl {
-  color: #a69d8c;
-}
-
-.schedule-foot {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: #635b4e;
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(28, 24, 18, 0.1);
-}
-
-[data-theme="dark"] .schedule-foot {
-  color: #a69d8c;
-  border-top-color: rgba(214, 200, 174, 0.14);
-}
-
-.foot-sep {
-  opacity: 0.5;
-}
-
 .features {
+  position: relative;
+  z-index: 1;
   padding: 3.75rem 0 4.75rem;
 }
 

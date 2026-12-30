@@ -6,6 +6,7 @@ import { useVocabularyStore } from '@/stores/vocabulary.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppSelect from '@/components/AppSelect.vue'
+import { confirmDialog } from '@/composables/useConfirm.js'
 import { cleanSectionName } from '@/utils/sectionIcons.js'
 
 const route = useRoute()
@@ -31,6 +32,7 @@ const earnedXpTotal = ref(0)
 const sessionMistakes = ref([])
 
 const isCardFlipped = ref(false)
+const flashcardBusy = ref(false)
 
 const matchPairs = ref([])
 const enOptions = ref([])
@@ -38,9 +40,23 @@ const trOptions = ref([])
 const selectedEn = ref(null)
 const selectedTr = ref(null)
 const matchedIds = ref(new Set())
+const matchedOrderMap = ref({})
 const matchPenalizedIds = ref(new Set())
 const matchError = ref(false)
 const matchWrongAttempts = ref(0)
+let matchErrorTimer = null
+
+const MATCH_PAIR_COLORS = ['#162922', '#3b5568', '#6b5b47', '#5b4b6b', '#4a5d48', '#6e4b45']
+
+function getMatchPairNumber(id) {
+  return matchedOrderMap.value[id] || null
+}
+
+function getMatchPairColor(id) {
+  const num = getMatchPairNumber(id)
+  if (!num) return null
+  return MATCH_PAIR_COLORS[(num - 1) % MATCH_PAIR_COLORS.length]
+}
 
 const spellingInput = ref('')
 const showSpellingHint = ref(false)
@@ -105,6 +121,27 @@ const difficultyLabels = {
   3: 'İleri YÖKDİL / YDS',
 }
 
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E']
+
+const modeDisplayLabels = {
+  multiple_choice: 'Çoktan Seçmeli Test',
+  flashcard: 'Bilgi Kartları',
+  match: 'Hızlı Eşleştirme',
+  spelling: 'Kelime Yazma & Cloze Test',
+}
+
+const lastPlayedModeLabel = computed(
+  () => modeDisplayLabels[lastPlayedMode.value] || 'Çalışma Oturumu'
+)
+
+const incorrectCount = computed(() => Math.max(0, (totalAnswered.value || 0) - (score.value || 0)))
+
+const RESULT_RING_CIRCUMFERENCE = 2 * Math.PI * 36
+const resultRingOffset = computed(() => {
+  const pct = Math.min(100, Math.max(0, accuracyPercent.value))
+  return RESULT_RING_CIRCUMFERENCE * (1 - pct / 100)
+})
+
 function recordSessionMistake(item) {
   if (!item || !item.id) return
   if (sessionMistakes.value.some((m) => Number(m.id) === Number(item.id))) return
@@ -115,11 +152,15 @@ function recordSessionMistake(item) {
   })
 }
 
-onBeforeRouteLeave((to, from, next) => {
+onBeforeRouteLeave(async (to, from, next) => {
   if (activeMode.value !== 'menu' && activeMode.value !== 'result' && totalAnswered.value > 0) {
-    const confirmLeave = window.confirm(
-      'Çalışma oturumu henüz tamamlanmadı. Çıkarsanız mevcut oturum ilerlemeniz kaybolacaktır. Devam etmek istiyor musunuz?'
-    )
+    const confirmLeave = await confirmDialog({
+      title: 'Oturumdan Ayrıl',
+      message:
+        'Çalışma oturumu henüz tamamlanmadı. Çıkarsanız mevcut oturum ilerlemeniz kaybolacaktır. Devam etmek istiyor musunuz?',
+      confirmText: 'Oturumdan Çık',
+      danger: true,
+    })
     if (confirmLeave) {
       earnedXpTotal.value = 0
       next()
@@ -149,6 +190,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  if (matchErrorTimer) clearTimeout(matchErrorTimer)
 })
 
 async function startQuiz(mode, overrideWordIds = null) {
@@ -165,11 +207,15 @@ async function startQuiz(mode, overrideWordIds = null) {
   selectedAnswer.value = null
   isCorrect.value = false
   isCardFlipped.value = false
+  flashcardBusy.value = false
   spellingInput.value = ''
   showSpellingHint.value = false
   matchedIds.value = new Set()
+  matchedOrderMap.value = {}
   matchPenalizedIds.value = new Set()
   matchWrongAttempts.value = 0
+  matchError.value = false
+  if (matchErrorTimer) clearTimeout(matchErrorTimer)
   questionHistory.value = {}
 
   try {
@@ -278,9 +324,12 @@ function nextMcQuestion() {
 }
 
 async function rateFlashcard(remembered) {
-  if (!currentQuestion.value || isAnswered.value) return
-  isAnswered.value = true
-  selectedAnswer.value = remembered ? 'yes' : 'no'
+  if (!currentQuestion.value || isAnswered.value || flashcardBusy.value) return
+  flashcardBusy.value = true
+
+  const wordId = currentQuestion.value.id
+  const ratedIndex = currentIndex.value
+  const isLastCard = ratedIndex + 1 >= questions.value.length
 
   if (remembered) {
     score.value++
@@ -288,44 +337,61 @@ async function rateFlashcard(remembered) {
     recordSessionMistake(currentQuestion.value)
   }
   totalAnswered.value++
-  saveCurrentQuestionState()
 
-  try {
-    const res = await api('/quiz/answer', {
-      method: 'POST',
-      body: JSON.stringify({
-        wordId: currentQuestion.value.id,
-        correct: remembered,
-        earnedXp: remembered ? 5 : 2,
-      }),
-    })
-    earnedXpTotal.value += res.earnedXp || (remembered ? 5 : 2)
-  } catch (e) {
-    console.error('Kart değerlendirmesi kaydedilemedi:', e)
+  // Persist rated state into history (visible only if user navigates back with "Önceki Kart")
+  questionHistory.value[ratedIndex] = {
+    isAnswered: true,
+    selectedAnswer: remembered ? 'yes' : 'no',
+    isCorrect: remembered,
+    isCardFlipped: false,
+    spellingInput: '',
+    showSpellingHint: false,
   }
 
+  const answerReq = api('/quiz/answer', {
+    method: 'POST',
+    body: JSON.stringify({
+      wordId,
+      correct: remembered,
+      earnedXp: remembered ? 5 : 2,
+    }),
+  })
+    .then((res) => {
+      earnedXpTotal.value += res.earnedXp || (remembered ? 5 : 2)
+    })
+    .catch((e) => {
+      console.error('Kart değerlendirmesi kaydedilemedi:', e)
+    })
+
   isCardFlipped.value = false
-  if (currentIndex.value + 1 < questions.value.length) {
+
+  if (!isLastCard) {
     currentIndex.value++
     restoreQuestionState(currentIndex.value)
+    flashcardBusy.value = false
   } else {
+    await answerReq
+    flashcardBusy.value = false
     finishSession()
   }
 }
 
 function selectMatchOption(item, type) {
-  if (matchedIds.value.has(item.id)) return
-  matchError.value = false
+  if (matchedIds.value.has(item.id) || matchError.value) return
   if (type === 'en') {
-    selectedEn.value = item
+    selectedEn.value = selectedEn.value?.id === item.id ? null : item
   } else {
-    selectedTr.value = item
+    selectedTr.value = selectedTr.value?.id === item.id ? null : item
   }
 
   if (selectedEn.value && selectedTr.value) {
     if (selectedEn.value.id === selectedTr.value.id) {
       const matchedId = selectedEn.value.id
-      matchedIds.value.add(matchedId)
+      const pairNum = Object.keys(matchedOrderMap.value).length + 1
+
+      matchedIds.value = new Set([...matchedIds.value, matchedId])
+      matchedOrderMap.value = { ...matchedOrderMap.value, [matchedId]: pairNum }
+
       if (!matchPenalizedIds.value.has(matchedId)) {
         score.value++
       }
@@ -344,7 +410,7 @@ function selectMatchOption(item, type) {
 
       if (matchedIds.value.size === matchPairs.value.length) {
         totalAnswered.value = matchPairs.value.length
-        setTimeout(() => finishSession(), 450)
+        setTimeout(() => finishSession(), 550)
       }
     } else {
       matchError.value = true
@@ -362,11 +428,12 @@ function selectMatchOption(item, type) {
         }).catch(() => {})
       }
 
-      setTimeout(() => {
+      if (matchErrorTimer) clearTimeout(matchErrorTimer)
+      matchErrorTimer = setTimeout(() => {
         selectedEn.value = null
         selectedTr.value = null
         matchError.value = false
-      }, 650)
+      }, 720)
     }
   }
 }
@@ -438,11 +505,19 @@ async function finishSession() {
   await vocab.fetchStats()
 }
 
-function confirmExitMenu() {
-  if (
-    totalAnswered.value === 0 ||
-    confirm('Oturum devam ediyor. Menüye dönerseniz mevcut oturum ilerlemeniz kaybolacaktır. Çıkmak istiyor musunuz?')
-  ) {
+async function confirmExitMenu() {
+  if (totalAnswered.value === 0) {
+    earnedXpTotal.value = 0
+    activeMode.value = 'menu'
+    return
+  }
+  const ok = await confirmDialog({
+    title: 'Menüye Dön',
+    message: 'Oturum devam ediyor. Menüye dönerseniz mevcut oturum ilerlemeniz kaybolacaktır. Çıkmak istiyor musunuz?',
+    confirmText: 'Menüye Dön',
+    danger: true,
+  })
+  if (ok) {
     earnedXpTotal.value = 0
     activeMode.value = 'menu'
   }
@@ -541,7 +616,7 @@ function previousQuestion() {
               <AppIcon name="layers" :size="22" />
             </div>
             <div class="mode-info">
-              <h3>Bilgi Kartları (Flashcard)</h3>
+              <h3>Bilgi Kartları</h3>
               <p>Anlamı zihninizden çağırın, kartı çevirip eş anlam ve örnek cümle ile kendinizi değerlendirin.</p>
             </div>
           </button>
@@ -611,7 +686,7 @@ function previousQuestion() {
 
         <div class="options-grid">
           <button
-            v-for="opt in currentQuestion.options"
+            v-for="(opt, idx) in currentQuestion.options"
             :key="opt"
             type="button"
             class="option-btn glass-card"
@@ -619,28 +694,37 @@ function previousQuestion() {
               selected: selectedAnswer === opt,
               correct: isAnswered && opt === currentQuestion.correctAnswer,
               wrong: isAnswered && selectedAnswer === opt && opt !== currentQuestion.correctAnswer,
+              dimmed:
+                isAnswered &&
+                opt !== currentQuestion.correctAnswer &&
+                selectedAnswer !== opt,
             }"
             :disabled="isAnswered"
             @click="handleMcAnswer(opt)"
           >
-            <span>{{ opt }}</span>
-            <AppIcon
+            <span class="opt-left">
+              <span class="opt-letter">{{ OPTION_LETTERS[idx] || idx + 1 }}</span>
+              <span class="opt-text">{{ opt }}</span>
+            </span>
+            <span
               v-if="isAnswered && opt === currentQuestion.correctAnswer"
-              name="check"
-              :size="18"
-              class="correct-ic"
-            />
-            <AppIcon
+              class="opt-status correct-tag"
+            >
+              <AppIcon name="check" :size="13" :stroke-width="2.5" />
+              <span>Doğru</span>
+            </span>
+            <span
               v-else-if="isAnswered && selectedAnswer === opt && opt !== currentQuestion.correctAnswer"
-              name="x"
-              :size="18"
-              class="wrong-ic"
-            />
+              class="opt-status wrong-tag"
+            >
+              <AppIcon name="x" :size="13" :stroke-width="2.5" />
+              <span>Yanlış</span>
+            </span>
           </button>
         </div>
 
-        <div v-if="isAnswered" class="next-action">
-          <button type="button" class="btn btn-primary btn-lg" @click="nextMcQuestion">
+        <div class="next-action" :class="{ visible: isAnswered }" :aria-hidden="!isAnswered">
+          <button type="button" class="btn btn-primary btn-lg" :tabindex="isAnswered ? 0 : -1" @click="nextMcQuestion">
             <span>{{ currentIndex + 1 < questions.length ? 'Sonraki Soru' : 'Sonuçları Görüntüle' }}</span>
             <AppIcon name="arrow-right" :size="16" />
           </button>
@@ -693,29 +777,44 @@ function previousQuestion() {
           </div>
         </div>
 
-        <div v-if="!isAnswered" class="flashcard-actions">
-          <button type="button" class="btn btn-ghost fc-rate-btn" @click="rateFlashcard(false)">
-            <AppIcon name="refresh" :size="16" />
-            <span>Tekrar Etmeliyim</span>
-          </button>
-          <button type="button" class="btn btn-primary fc-rate-btn" @click="rateFlashcard(true)">
-            <AppIcon name="check" :size="16" />
-            <span>Biliyorum</span>
-          </button>
-        </div>
-
-        <div v-else class="next-action-card glass-card">
-          <div class="fc-answered-badge">
-            {{
-              selectedAnswer === 'yes'
-                ? 'Bu kart biliyorum olarak kaydedildi.'
-                : 'Bu kart tekrar listesine işaretlendi.'
-            }}
+        <div class="fc-footer-slot">
+          <div v-if="!isAnswered" class="flashcard-actions">
+            <button
+              type="button"
+              class="btn btn-ghost fc-rate-btn"
+              :disabled="flashcardBusy"
+              @click="rateFlashcard(false)"
+            >
+              <AppIcon name="refresh" :size="16" />
+              <span>Tekrar Etmeliyim</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary fc-rate-btn"
+              :disabled="flashcardBusy"
+              @click="rateFlashcard(true)"
+            >
+              <AppIcon name="check" :size="16" />
+              <span>Biliyorum</span>
+            </button>
           </div>
-          <button type="button" class="btn btn-primary btn-lg" @click="nextMcQuestion">
-            <span>{{ currentIndex + 1 < questions.length ? 'Sonraki Kart' : 'Sonuçları Görüntüle' }}</span>
-            <AppIcon name="arrow-right" :size="16" />
-          </button>
+
+          <div v-else class="fc-reviewed-bar glass-card">
+            <span class="fc-answered-badge">
+              <AppIcon :name="selectedAnswer === 'yes' ? 'check-circle' : 'refresh'" :size="15" />
+              <span>
+                {{
+                  selectedAnswer === 'yes'
+                    ? 'Biliyorum olarak işaretlendi'
+                    : 'Tekrar listesine eklendi'
+                }}
+              </span>
+            </span>
+            <button type="button" class="btn btn-primary btn-sm" @click="nextMcQuestion">
+              <span>{{ currentIndex + 1 < questions.length ? 'Sonraki Kart' : 'Sonuçları Gör' }}</span>
+              <AppIcon name="arrow-right" :size="14" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -731,10 +830,6 @@ function previousQuestion() {
           </div>
         </div>
 
-        <div class="match-instructions glass-card">
-          Sol sütundan bir İngilizce ifade seçip sağ sütundaki doğru Türkçe karşılığıyla eşleştirin.
-        </div>
-
         <div class="match-board">
           <div class="match-column">
             <h4 class="col-title">İngilizce</h4>
@@ -748,11 +843,22 @@ function previousQuestion() {
                 matched: matchedIds.has(item.id),
                 'shake-error': matchError && selectedEn && selectedEn.id === item.id,
               }"
+              :style="
+                matchedIds.has(item.id)
+                  ? { boxShadow: `inset 4px 0 0 ${getMatchPairColor(item.id)}` }
+                  : {}
+              "
               :disabled="matchedIds.has(item.id)"
               @click="selectMatchOption(item, 'en')"
             >
-              <span>{{ item.text }}</span>
-              <AppIcon v-if="matchedIds.has(item.id)" name="check" :size="16" class="match-check" />
+              <span class="mc-text">{{ item.text }}</span>
+              <span
+                v-if="matchedIds.has(item.id)"
+                class="pair-badge"
+                :style="{ backgroundColor: getMatchPairColor(item.id) }"
+              >
+                #{{ getMatchPairNumber(item.id) }}
+              </span>
             </button>
           </div>
 
@@ -768,11 +874,22 @@ function previousQuestion() {
                 matched: matchedIds.has(item.id),
                 'shake-error': matchError && selectedTr && selectedTr.id === item.id,
               }"
+              :style="
+                matchedIds.has(item.id)
+                  ? { boxShadow: `inset 4px 0 0 ${getMatchPairColor(item.id)}` }
+                  : {}
+              "
               :disabled="matchedIds.has(item.id)"
               @click="selectMatchOption(item, 'tr')"
             >
-              <span>{{ item.text }}</span>
-              <AppIcon v-if="matchedIds.has(item.id)" name="check" :size="16" class="match-check" />
+              <span class="mc-text">{{ item.text }}</span>
+              <span
+                v-if="matchedIds.has(item.id)"
+                class="pair-badge"
+                :style="{ backgroundColor: getMatchPairColor(item.id) }"
+              >
+                #{{ getMatchPairNumber(item.id) }}
+              </span>
             </button>
           </div>
         </div>
@@ -910,55 +1027,96 @@ function previousQuestion() {
         </div>
       </div>
 
-      <!-- 6. RESULT SUMMARY -->
-      <div v-else-if="activeMode === 'result'" class="result-area glass-card">
-        <div class="res-icon-wrap" :class="{ strong: accuracyPercent >= 70 }">
-          <AppIcon :name="accuracyPercent >= 70 ? 'award' : 'check-circle'" :size="30" />
-        </div>
-        <h2>Oturum Tamamlandı</h2>
-        <p class="res-sub">
-          Performansınız kaydedildi; hata yapılan kelimeler bir sonraki oturumda otomatik olarak önceliklendirilecektir.
-        </p>
+      <!-- 6. EXECUTIVE ACADEMIC SESSION REPORT -->
+      <div v-else-if="activeMode === 'result'" class="result-frame">
+        <div class="result-area">
+          <div class="res-hero-band">
+            <div class="res-hero-copy">
+              <span class="res-kicker">OTURUM RAPORU · {{ lastPlayedModeLabel.toUpperCase() }}</span>
+              <h2>Oturum Tamamlandı</h2>
+              <p class="res-sub">
+                Sonuçlarınız kaydedildi. Hata yapılan kelimeler bir sonraki oturumda otomatik olarak önceliklendirilecektir.
+              </p>
+            </div>
 
-        <div class="res-stats">
-          <div class="res-stat-box">
-            <span class="rs-val">{{ score }} / {{ totalAnswered }}</span>
-            <span class="rs-lbl">Doğru Yanıt</span>
-          </div>
-          <div class="res-stat-box">
-            <span class="rs-val success-val">%{{ accuracyPercent }}</span>
-            <span class="rs-lbl">Başarı Oranı</span>
-          </div>
-        </div>
-
-        <div v-if="sessionMistakes.length > 0" class="mistakes-review-box">
-          <h4>Tekrar Gerektiren Kelimeler ({{ sessionMistakes.length }})</h4>
-          <div class="mistakes-list">
-            <div v-for="m in sessionMistakes" :key="m.id" class="mistake-row">
-              <span class="m-en">{{ m.english }}</span>
-              <span class="m-tr">{{ m.turkish }}</span>
+            <div class="res-ring-box" :aria-label="`Başarı oranı yüzde ${accuracyPercent}`">
+              <svg class="res-ring-svg" viewBox="0 0 88 88">
+                <circle class="res-ring-track" cx="44" cy="44" r="36" />
+                <circle
+                  class="res-ring-fill"
+                  cx="44"
+                  cy="44"
+                  r="36"
+                  :stroke-dasharray="RESULT_RING_CIRCUMFERENCE"
+                  :stroke-dashoffset="resultRingOffset"
+                />
+              </svg>
+              <div class="res-ring-center">
+                <span class="res-ring-pct">%{{ accuracyPercent }}</span>
+                <span class="res-ring-lbl">BAŞARI</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="res-actions">
-          <button
-            v-if="sessionMistakes.length > 0"
-            type="button"
-            class="btn btn-primary"
-            @click="retrySessionMistakes"
-          >
-            <AppIcon name="refresh" :size="15" />
-            <span>Hatalı Kelimeleri Hemen Tekrar Et ({{ sessionMistakes.length }})</span>
-          </button>
-          <button type="button" class="btn btn-ghost" @click="activeMode = 'menu'">
-            <AppIcon name="target" :size="15" />
-            <span>Yeni Oturum</span>
-          </button>
-          <button type="button" class="btn btn-ghost" @click="router.push('/dashboard')">
-            <AppIcon name="home" :size="15" />
-            <span>Genel Bakış</span>
-          </button>
+          <div class="res-body">
+            <div class="res-stats">
+              <div class="res-stat-box">
+                <span class="rs-lbl">Doğru Yanıt</span>
+                <span class="rs-val">{{ score }} <small>/ {{ totalAnswered }}</small></span>
+              </div>
+              <div class="res-stat-box">
+                <span class="rs-lbl">Hatalı / Tekrar</span>
+                <span class="rs-val" :class="{ 'muted-zero': incorrectCount === 0 }">
+                  {{ incorrectCount }}
+                </span>
+              </div>
+              <div class="res-stat-box">
+                <span class="rs-lbl">Doğruluk Oranı</span>
+                <span class="rs-val">%{{ accuracyPercent }}</span>
+              </div>
+            </div>
+
+            <div v-if="sessionMistakes.length > 0" class="mistakes-review-box">
+              <div class="mr-head">
+                <div class="mr-title-group">
+                  <AppIcon name="bookmark" :size="14" />
+                  <h4>Tekrar Listesine Alınan Kelimeler</h4>
+                </div>
+                <span class="mr-count">{{ sessionMistakes.length }} kelime</span>
+              </div>
+              <div class="mistakes-list">
+                <div v-for="m in sessionMistakes" :key="m.id" class="mistake-row">
+                  <span class="m-en">{{ m.english }}</span>
+                  <span class="m-tr">{{ m.turkish }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div v-else class="perfect-note">
+              <AppIcon name="check-circle" :size="16" />
+              <span>Bu oturumdaki tüm kelimeleri hatasız tamamladınız.</span>
+            </div>
+
+            <div class="res-actions">
+              <button
+                v-if="sessionMistakes.length > 0"
+                type="button"
+                class="btn btn-primary"
+                @click="retrySessionMistakes"
+              >
+                <AppIcon name="refresh" :size="15" />
+                <span>Hatalı Kelimeleri Hemen Tekrar Et ({{ sessionMistakes.length }})</span>
+              </button>
+              <button type="button" class="btn btn-ghost" @click="activeMode = 'menu'">
+                <AppIcon name="target" :size="15" />
+                <span>Yeni Oturum</span>
+              </button>
+              <button type="button" class="btn btn-ghost" @click="router.push('/dashboard')">
+                <AppIcon name="home" :size="15" />
+                <span>Genel Bakış</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1199,26 +1357,33 @@ function previousQuestion() {
 
 .diff-pill {
   display: inline-block;
-  font-size: 0.73rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--text-secondary);
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--bg-primary);
   border: 1px solid var(--border);
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
+  padding: 0.22rem 0.6rem;
+  border-radius: 6px;
 }
 
 .priority-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.73rem;
+  gap: 0.32rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
   font-weight: 700;
-  color: var(--warning);
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  border-left: 2.5px solid #162922;
+  padding: 0.22rem 0.6rem;
+  border-radius: 6px;
+}
+
+[data-theme="dark"] .priority-pill {
+  border-left-color: #d6c8ae;
 }
 
 .q-word {
@@ -1249,8 +1414,9 @@ function previousQuestion() {
 }
 
 .option-btn {
-  padding: 1.15rem 1.25rem;
-  font-size: 0.975rem;
+  min-height: 64px;
+  padding: 0.95rem 1.15rem;
+  font-size: 0.94rem;
   font-weight: 600;
   color: var(--text-primary);
   display: flex;
@@ -1258,34 +1424,150 @@ function previousQuestion() {
   justify-content: space-between;
   gap: 0.75rem;
   text-align: left;
+  transition: border-color 0.15s ease, opacity 0.16s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .option-btn:hover:not(:disabled) {
-  border-color: var(--text-primary);
+  border-color: #162922;
+}
+
+[data-theme="dark"] .option-btn:hover:not(:disabled) {
+  border-color: #d6c8ae;
+}
+
+.opt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.opt-letter {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.opt-text {
+  line-height: 1.4;
+}
+
+.option-btn.dimmed {
+  opacity: 0.5;
 }
 
 .option-btn.correct {
-  border-color: var(--success);
-  background: rgba(16, 185, 129, 0.14);
+  border-color: #255240;
+  background: rgba(22, 58, 44, 0.06);
+  box-shadow: inset 4px 0 0 #163a2c;
+}
+
+[data-theme="dark"] .option-btn.correct {
+  border-color: rgba(155, 196, 175, 0.45);
+  background: rgba(142, 184, 163, 0.09);
+  box-shadow: inset 4px 0 0 #8eb8a3;
+}
+
+.option-btn.correct .opt-letter {
+  background: #162922;
+  border-color: #162922;
+  color: #f6f4ee;
+}
+
+[data-theme="dark"] .option-btn.correct .opt-letter {
+  background: #dce8e1;
+  border-color: #dce8e1;
+  color: #14241e;
 }
 
 .option-btn.wrong {
-  border-color: var(--error);
-  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(142, 53, 53, 0.5);
+  background: rgba(142, 53, 53, 0.065);
+  box-shadow: inset 4px 0 0 #8e3535;
 }
 
-.correct-ic {
-  color: var(--success);
+[data-theme="dark"] .option-btn.wrong {
+  border-color: rgba(212, 138, 138, 0.45);
+  background: rgba(201, 123, 123, 0.1);
+  box-shadow: inset 4px 0 0 #c97b7b;
 }
 
-.wrong-ic {
-  color: var(--error);
+.option-btn.wrong .opt-letter {
+  background: #8e3535;
+  border-color: #8e3535;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .option-btn.wrong .opt-letter {
+  background: #b86c6c;
+  border-color: #b86c6c;
+  color: #141212;
+}
+
+.opt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 0.2rem 0.52rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.opt-status.correct-tag {
+  color: #163a2c;
+  background: rgba(22, 58, 44, 0.1);
+  border: 1px solid rgba(22, 58, 44, 0.22);
+}
+
+[data-theme="dark"] .opt-status.correct-tag {
+  color: #a9cebc;
+  background: rgba(142, 184, 163, 0.14);
+  border-color: rgba(142, 184, 163, 0.28);
+}
+
+.opt-status.wrong-tag {
+  color: #843131;
+  background: rgba(142, 53, 53, 0.1);
+  border: 1px solid rgba(142, 53, 53, 0.24);
+}
+
+[data-theme="dark"] .opt-status.wrong-tag {
+  color: #dca0a0;
+  background: rgba(201, 123, 123, 0.14);
+  border-color: rgba(201, 123, 123, 0.28);
 }
 
 .next-action {
   display: flex;
   justify-content: center;
-  margin-top: 1.5rem;
+  align-items: center;
+  min-height: 54px;
+  margin-top: 1.4rem;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.next-action.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* Flashcard */
@@ -1338,8 +1620,12 @@ function previousQuestion() {
 .fc-word-tr {
   font-size: clamp(1.4rem, 4vw, 1.9rem);
   font-weight: 800;
-  color: var(--success);
+  color: #162922;
   margin: 0.75rem 0 0.5rem;
+}
+
+[data-theme="dark"] .fc-word-tr {
+  color: #f4f1ea;
 }
 
 .fc-syn,
@@ -1354,41 +1640,45 @@ function previousQuestion() {
   font-style: italic;
 }
 
+.fc-footer-slot {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .flashcard-actions {
   display: flex;
   justify-content: center;
   gap: 0.85rem;
   flex-wrap: wrap;
+  width: 100%;
 }
 
 .fc-rate-btn {
   min-width: 190px;
 }
 
-.next-action-card {
-  padding: 1.25rem;
-  text-align: center;
+.fc-reviewed-bar {
+  width: 100%;
+  max-width: 520px;
+  padding: 0.75rem 1.05rem;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.9rem;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .fc-answered-badge {
-  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 /* Match Mode */
-.match-instructions {
-  padding: 0.9rem 1.15rem;
-  text-align: center;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  margin-bottom: 1.25rem;
-}
-
 .match-board {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1402,49 +1692,92 @@ function previousQuestion() {
 }
 
 .col-title {
-  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
   margin-bottom: 0.2rem;
 }
 
 .match-card {
-  padding: 0.95rem 1.1rem;
-  font-size: 0.94rem;
+  min-height: 54px;
+  padding: 0.85rem 1.05rem;
+  font-size: 0.93rem;
   font-weight: 600;
   color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.match-card:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.mc-text {
+  line-height: 1.38;
 }
 
 .match-card.selected {
-  border-color: var(--text-primary);
-  background: var(--bg-primary);
-  box-shadow: 0 0 0 1px var(--text-primary);
+  border-color: #162922;
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 1.5px #162922;
+}
+
+[data-theme="dark"] .match-card.selected {
+  border-color: #d6c8ae;
+  box-shadow: 0 0 0 1.5px #d6c8ae;
 }
 
 .match-card.matched {
-  border-color: var(--success);
-  background: rgba(16, 185, 129, 0.12);
-  opacity: 0.72;
+  border-color: var(--border);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
   cursor: default;
 }
 
+.pair-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 0.45rem;
+  border-radius: 6px;
+  color: #f6f4ee;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
 .match-card.shake-error {
-  border-color: var(--error);
-  background: rgba(239, 68, 68, 0.14);
+  border-color: #8e3535;
+  background: rgba(142, 53, 53, 0.08);
+  box-shadow: inset 4px 0 0 #8e3535;
+  animation: gentle-shake 0.36s ease;
 }
 
-.match-check {
-  color: var(--success);
+[data-theme="dark"] .match-card.shake-error {
+  border-color: #c97b7b;
+  background: rgba(201, 123, 123, 0.14);
+  box-shadow: inset 4px 0 0 #c97b7b;
 }
 
-/* Professional Writing Card */
+@keyframes gentle-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+
+/* Academic Writing & Cloze Card */
 .writing-card {
-  padding: 1.85rem;
+  padding: 1.9rem;
   display: flex;
   flex-direction: column;
   gap: 1.35rem;
@@ -1468,7 +1801,8 @@ function previousQuestion() {
 }
 
 .length-tag {
-  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -1476,19 +1810,20 @@ function previousQuestion() {
 
 .wc-label {
   display: block;
-  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
   margin-bottom: 0.35rem;
 }
 
 .wc-turkish {
-  font-size: clamp(1.35rem, 3.5vw, 1.75rem);
+  font-size: clamp(1.32rem, 3.3vw, 1.7rem);
   font-weight: 800;
   color: var(--text-primary);
-  line-height: 1.3;
+  line-height: 1.32;
 }
 
 .wc-syn {
@@ -1498,47 +1833,72 @@ function previousQuestion() {
 }
 
 .wc-context-box {
-  padding: 1.15rem 1.3rem;
-  border-radius: 11px;
-  background: rgba(148, 163, 184, 0.06);
+  padding: 1.2rem 1.35rem;
+  border-radius: 12px;
+  background: var(--bg-primary);
   border: 1px solid var(--border);
 }
 
 .wc-sentence {
-  font-size: 1.03rem;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
   line-height: 1.75;
   color: var(--text-primary);
 }
 
 .muted-sentence {
-  font-size: 0.9rem;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
   color: var(--text-secondary);
 }
 
 .inline-blank {
   display: inline-block;
-  padding: 0.08rem 0.6rem;
-  margin: 0 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  padding: 0.08rem 0.62rem;
+  margin: 0 0.2rem;
   border-radius: 6px;
-  border-bottom: 2px solid var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-bottom: 2px solid #162922;
   background: var(--bg-elevated);
   color: var(--text-primary);
   font-weight: 700;
-  min-width: 78px;
+  min-width: 82px;
   text-align: center;
   transition: all 0.2s ease;
 }
 
+[data-theme="dark"] .inline-blank {
+  border-bottom-color: #d6c8ae;
+}
+
 .inline-blank.correct {
-  border-bottom-color: var(--success);
-  background: rgba(16, 185, 129, 0.16);
-  color: var(--success);
+  border-color: #255240;
+  border-bottom-color: #163a2c;
+  background: rgba(22, 58, 44, 0.08);
+  color: #143326;
+}
+
+[data-theme="dark"] .inline-blank.correct {
+  border-color: rgba(155, 196, 175, 0.45);
+  border-bottom-color: #8eb8a3;
+  background: rgba(142, 184, 163, 0.14);
+  color: #c7e2d4;
 }
 
 .inline-blank.wrong {
-  border-bottom-color: var(--error);
-  background: rgba(239, 68, 68, 0.15);
-  color: var(--error);
+  border-color: rgba(142, 53, 53, 0.46);
+  border-bottom-color: #8e3535;
+  background: rgba(142, 53, 53, 0.08);
+  color: #7c2d2d;
+}
+
+[data-theme="dark"] .inline-blank.wrong {
+  border-color: rgba(201, 123, 123, 0.4);
+  border-bottom-color: #c97b7b;
+  background: rgba(201, 123, 123, 0.12);
+  color: #e4b1b1;
 }
 
 .wc-hint-row {
@@ -1586,28 +1946,43 @@ function previousQuestion() {
 
 .spelling-input {
   flex: 1;
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 600;
 }
 
+/* Calm Architectural Result Panel (Zero Neon Red/Green Wash) */
 .wc-result-bar {
-  padding: 1.15rem 1.25rem;
-  border-radius: 11px;
-  border: 1px solid var(--border);
-  background: rgba(148, 163, 184, 0.05);
+  padding: 1.2rem 1.35rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-primary);
   display: flex;
   flex-direction: column;
   gap: 0.95rem;
 }
 
 .wc-result-bar.correct {
-  border-color: rgba(16, 185, 129, 0.45);
-  background: rgba(16, 185, 129, 0.08);
+  background: rgba(22, 58, 44, 0.045);
+  border-color: rgba(22, 58, 44, 0.28);
+  box-shadow: inset 4px 0 0 #163a2c;
+}
+
+[data-theme="dark"] .wc-result-bar.correct {
+  background: rgba(142, 184, 163, 0.08);
+  border-color: rgba(142, 184, 163, 0.28);
+  box-shadow: inset 4px 0 0 #8eb8a3;
 }
 
 .wc-result-bar.wrong {
-  border-color: rgba(239, 68, 68, 0.45);
-  background: rgba(239, 68, 68, 0.08);
+  background: rgba(142, 53, 53, 0.05);
+  border-color: rgba(142, 53, 53, 0.3);
+  box-shadow: inset 4px 0 0 #8e3535;
+}
+
+[data-theme="dark"] .wc-result-bar.wrong {
+  background: rgba(201, 123, 123, 0.09);
+  border-color: rgba(201, 123, 123, 0.3);
+  box-shadow: inset 4px 0 0 #c97b7b;
 }
 
 .wc-result-header {
@@ -1621,17 +1996,25 @@ function previousQuestion() {
 .fb-title {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 1rem;
+  gap: 0.48rem;
+  font-size: 0.96rem;
   font-weight: 700;
 }
 
 .wc-result-bar.correct .fb-title {
-  color: var(--success);
+  color: #163a2c;
+}
+
+[data-theme="dark"] .wc-result-bar.correct .fb-title {
+  color: #a9cebc;
 }
 
 .wc-result-bar.wrong .fb-title {
-  color: var(--error);
+  color: #7e2e2e;
+}
+
+[data-theme="dark"] .wc-result-bar.wrong .fb-title {
+  color: #dca0a0;
 }
 
 .wc-compare-grid {
@@ -1641,34 +2024,46 @@ function previousQuestion() {
 }
 
 .compare-cell {
-  padding: 0.7rem 0.9rem;
-  border-radius: 8px;
-  background: var(--bg-card);
+  padding: 0.75rem 0.95rem;
+  border-radius: 9px;
+  background: var(--bg-elevated);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.22rem;
 }
 
 .compare-label {
-  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
   font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .compare-val {
-  font-size: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
   font-weight: 700;
 }
 
 .val-ok {
-  color: var(--success);
+  color: #163a2c;
+}
+
+[data-theme="dark"] .val-ok {
+  color: #b7d7c7;
 }
 
 .val-bad {
-  color: var(--error);
+  color: #7e2e2e;
   text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+[data-theme="dark"] .val-bad {
+  color: #d69898;
 }
 
 .wc-note {
@@ -1676,117 +2071,239 @@ function previousQuestion() {
   color: var(--text-secondary);
 }
 
-/* Result Summary */
+/* Executive Academic Session Report */
+.result-frame {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+}
+
+[data-theme="light"] .result-frame {
+  background: rgba(255, 255, 255, 0.74);
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
 .result-area {
-  padding: 2.5rem 2rem;
-  text-align: center;
-}
-
-.res-icon-wrap {
-  width: 60px;
-  height: 60px;
   border-radius: 15px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
-  display: inline-flex;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.res-hero-band {
+  padding: 1.8rem 2.1rem;
+  background: linear-gradient(155deg, #1a3128 0%, #13241d 100%);
+  border-bottom: 1px solid rgba(214, 200, 174, 0.2);
+  color: #f6f4ee;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 1rem;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
 }
 
-.res-icon-wrap.strong {
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--success);
+.res-hero-copy {
+  flex: 1;
+  min-width: 240px;
 }
 
-.result-area h2 {
-  font-size: 1.6rem;
+.res-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #d6c8ae;
+  margin-bottom: 0.35rem;
+}
+
+.res-hero-band h2 {
+  font-size: clamp(1.45rem, 3vw, 1.8rem);
   font-weight: 800;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.35rem;
+  color: #ffffff;
 }
 
 .res-sub {
-  color: var(--text-secondary);
-  max-width: 520px;
-  margin: 0 auto 1.75rem;
-  font-size: 0.925rem;
+  color: rgba(244, 241, 234, 0.78);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  max-width: 470px;
+}
+
+.res-ring-box {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(214, 200, 174, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.res-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.res-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 5;
+}
+
+.res-ring-fill {
+  fill: none;
+  stroke: #d6c8ae;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s ease;
+}
+
+.res-ring-center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.res-ring-pct {
+  font-family: var(--font-mono);
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.res-ring-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #d6c8ae;
+  margin-top: 0.12rem;
+}
+
+.res-body {
+  padding: 1.75rem 2.1rem 1.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
 }
 
 .res-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  max-width: 440px;
-  margin: 0 auto 1.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
 }
 
 .res-stat-box {
-  padding: 1.15rem;
-  border-radius: 12px;
-  background: rgba(148, 163, 184, 0.08);
+  padding: 1rem 1.15rem;
+  border-radius: 11px;
+  background: var(--bg-primary);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
 }
 
+.rs-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
 .rs-val {
   font-family: var(--font-mono);
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
-.rs-val.success-val {
-  color: var(--success);
+.rs-val small {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
-.rs-lbl {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  font-weight: 600;
+.rs-val.muted-zero {
+  color: var(--text-muted);
 }
 
 .mistakes-review-box {
-  max-width: 560px;
-  margin: 0 auto 1.75rem;
-  text-align: left;
-  padding: 1.15rem 1.25rem;
-  border-radius: 11px;
-  background: rgba(245, 158, 11, 0.06);
-  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-left: 3px solid #6b5b47;
+  overflow: hidden;
 }
 
-.mistakes-review-box h4 {
-  font-size: 0.85rem;
+.mr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.78rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.mr-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-primary);
+}
+
+.mr-title-group h4 {
+  font-size: 0.84rem;
   font-weight: 700;
-  color: var(--warning);
-  margin-bottom: 0.7rem;
+}
+
+.mr-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .mistakes-list {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
 }
 
 .mistake-row {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
   font-size: 0.88rem;
-  padding-bottom: 0.4rem;
+  padding: 0.7rem 1.15rem;
   border-bottom: 1px solid var(--border);
 }
 
 .mistake-row:last-child {
   border-bottom: none;
-  padding-bottom: 0;
 }
 
 .m-en {
+  font-family: var(--font-display);
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -1796,10 +2313,31 @@ function previousQuestion() {
   text-align: right;
 }
 
+.perfect-note {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-left: 3px solid #163a2c;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .perfect-note {
+  border-left-color: #8eb8a3;
+}
+
 .res-actions {
   display: flex;
-  justify-content: center;
-  gap: 0.75rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
@@ -1811,8 +2349,23 @@ function previousQuestion() {
   .filter-bar,
   .modes-grid,
   .options-grid,
-  .wc-compare-grid {
+  .wc-compare-grid,
+  .res-stats {
     grid-template-columns: 1fr;
+  }
+
+  .res-hero-band,
+  .res-body {
+    padding: 1.35rem 1.25rem;
+  }
+
+  .res-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .res-actions .btn {
+    width: 100%;
   }
 
   .writing-card {

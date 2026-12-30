@@ -3,7 +3,7 @@ export const EXAM_OPTIONS = [
     id: 'yokdil',
     name: 'YÖKDİL',
     icon: 'graduation',
-    desc: 'Yükseköğretim Kurumları Yabancı Dil Sınavı (Fen, Sağlık, Sosyal)',
+    desc: 'Yükseköğretim Kurumları Yabancı Dil Sınavı · Fen, Sağlık, Sosyal',
   },
   {
     id: 'yds',

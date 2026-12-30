@@ -5,6 +5,7 @@ import { useStudyTimerStore, getLocalTodayIso } from '@/stores/studyTimer.js'
 import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppSelect from '@/components/AppSelect.vue'
+import { confirmDialog } from '@/composables/useConfirm.js'
 
 const studyTimer = useStudyTimerStore()
 
@@ -357,7 +358,13 @@ async function saveNote() {
 }
 
 async function deleteNoteById(id) {
-  if (!confirm('Bu ders notunu ve ekli dosyalarını kalıcı olarak silmek istediğinize emin misiniz?')) return
+  const ok = await confirmDialog({
+    title: 'Ders Notunu Sil',
+    message: 'Bu ders notunu ve ekli tüm dosyalarını kalıcı olarak silmek istediğinize emin misiniz?',
+    confirmText: 'Evet, Sil',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await api(`/study/notes/${id}`, { method: 'DELETE' })
     notes.value = notes.value.filter((n) => Number(n.id) !== Number(id))
@@ -406,7 +413,13 @@ async function openOrDownloadFile(fileMeta, download = false) {
 }
 
 async function deleteFileAttachment(fileId) {
-  if (!confirm('Bu ekli dosyayı kaldırmak istiyor musunuz?')) return
+  const ok = await confirmDialog({
+    title: 'Dosya Ekini Kaldır',
+    message: 'Bu ekli dosyayı ders notundan kalıcı olarak kaldırmak istiyor musunuz?',
+    confirmText: 'Kaldır',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await api(`/study/files/${fileId}`, { method: 'DELETE' })
     const target = notes.value.find((n) => Number(n.id) === Number(editingNoteId.value))
@@ -1107,17 +1120,16 @@ onUnmounted(() => {
   font-family: var(--font-mono);
   font-size: 0.71rem;
   font-weight: 700;
-  color: #2d2820;
-  background: #f4f0e8;
-  border: 1px solid #dfd6c5;
+  color: #f6f4ee;
+  background: #162922;
   padding: 0.24rem 0.58rem;
   border-radius: 7px;
 }
 
 [data-theme="dark"] .nc-date-chip {
-  color: #ebe4d5;
-  background: #1e1c18;
-  border-color: rgba(214, 200, 174, 0.22);
+  color: #f4f1ea;
+  background: #233830;
+  border: 1px solid rgba(214, 200, 174, 0.2);
 }
 
 .nc-cat {

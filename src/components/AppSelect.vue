@@ -86,9 +86,10 @@ function updatePosition() {
 
 function openMenu() {
   if (props.disabled) return
-  isOpen.value = true
+  updatePosition()
   const currentIdx = normalizedOptions.value.findIndex((o) => String(o.value) === String(props.modelValue))
   activeIndex.value = currentIdx >= 0 ? currentIdx : 0
+  isOpen.value = true
   nextTick(() => {
     updatePosition()
     scrollActiveIntoView()
@@ -111,14 +112,20 @@ function toggleMenu() {
 function selectOption(opt) {
   emit('update:modelValue', opt.value)
   closeMenu()
-  triggerRef.value?.focus()
+  triggerRef.value?.focus({ preventScroll: true })
 }
 
 function scrollActiveIntoView() {
   if (!menuRef.value || activeIndex.value < 0) return
+  const container = menuRef.value.querySelector('.app-select-scroll')
   const el = menuRef.value.querySelector(`[data-opt-idx="${activeIndex.value}"]`)
-  if (el) {
-    el.scrollIntoView({ block: 'nearest' })
+  if (!container || !el) return
+  const elTop = el.offsetTop
+  const elBottom = elTop + el.offsetHeight
+  if (elTop < container.scrollTop) {
+    container.scrollTop = elTop
+  } else if (elBottom > container.scrollTop + container.clientHeight) {
+    container.scrollTop = elBottom - container.clientHeight
   }
 }
 

@@ -6,7 +6,8 @@ import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import WordEditorModal from '@/components/WordEditorModal.vue'
-import { cleanSectionName } from '@/utils/sectionIcons.js'
+import { confirmDialog } from '@/composables/useConfirm.js'
+import { cleanSectionName, resolveSectionColor } from '@/utils/sectionIcons.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,6 +17,7 @@ const search = ref('')
 const selectedSection = ref('')
 const selectedType = ref('')
 const selectedDifficulty = ref('')
+const sortBy = ref('newest')
 const onlyFavorites = ref(false)
 const onlyLearned = ref(route.query.learned === '1')
 const viewMode = ref('cards')
@@ -83,9 +85,22 @@ const sectionFilterOptions = computed(() => [
   })),
 ])
 
+const sortOptions = [
+  { value: 'newest', label: 'En Yeni Eklenen' },
+  { value: 'most_wrong', label: 'En Çok Yanlış Yapılan' },
+  { value: 'alphabetical', label: 'Alfabetik A–Z' },
+  { value: 'difficulty_desc', label: 'Zorluk: İleri → Temel' },
+]
+
+function formatWordType(type) {
+  if (!type) return 'Genel'
+  const strippedEnglish = type.replace(/\s*\((Preposition|Conjunction|Verb|Noun|Adjective|Adverb|Idiom)\)\s*/gi, '')
+  return strippedEnglish.replace(/\s*\(([^)]+)\)/g, ' · $1').trim()
+}
+
 const typeFilterOptions = computed(() => [
   { value: '', label: 'Tüm Türler' },
-  ...wordTypes.map((wt) => ({ value: wt, label: wt })),
+  ...wordTypes.map((wt) => ({ value: wt, label: formatWordType(wt) })),
 ])
 
 const difficultyFilterOptions = [
@@ -146,6 +161,22 @@ const filteredWords = computed(() => {
   }
 
   return list.slice().sort((a, b) => {
+    if (sortBy.value === 'most_wrong') {
+      return (
+        (b.wrong_count || 0) - (a.wrong_count || 0) ||
+        (b.is_favorite || 0) - (a.is_favorite || 0) ||
+        new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      )
+    }
+    if (sortBy.value === 'alphabetical') {
+      return (a.english || '').localeCompare(b.english || '', 'en', { sensitivity: 'base' })
+    }
+    if (sortBy.value === 'difficulty_desc') {
+      return (
+        (Number(b.difficulty) || 2) - (Number(a.difficulty) || 2) ||
+        (a.english || '').localeCompare(b.english || '', 'en', { sensitivity: 'base' })
+      )
+    }
     return (b.is_favorite || 0) - (a.is_favorite || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0)
   })
 })
@@ -180,7 +211,12 @@ async function executeMove() {
 }
 
 async function markLearned(word) {
-  if (!confirm(`"${word.english}" kelimesini Öğrenilen Kelimeler arşivine taşımak istiyor musunuz?`)) return
+  const ok = await confirmDialog({
+    title: 'Öğrenildi Olarak İşaretle',
+    message: `"${word.english}" kelimesini Öğrenilen Kelimeler arşivine taşımak istiyor musunuz?`,
+    confirmText: 'Öğrenildi İşaretle',
+  })
+  if (!ok) return
   try {
     await vocab.markAsLearned(word.id)
     showFeedback(`"${word.english}" öğrenildi olarak işaretlendi.`)
@@ -190,9 +226,12 @@ async function markLearned(word) {
 }
 
 async function unlearnWord(word) {
-  if (!confirm(`"${word.english}" kelimesini Öğrenilenler arşivinden çıkarıp aktif çalışmaya almak istiyor musunuz?`)) {
-    return
-  }
+  const ok = await confirmDialog({
+    title: 'Aktif Çalışmaya Geri Al',
+    message: `"${word.english}" kelimesini Öğrenilenler arşivinden çıkarıp aktif çalışmaya almak istiyor musunuz?`,
+    confirmText: 'Geri Al',
+  })
+  if (!ok) return
   try {
     await vocab.markAsUnlearned(word.id)
     showFeedback(`"${word.english}" aktif çalışmaya geri alındı.`)
@@ -252,7 +291,16 @@ async function saveEdit(submittedData) {
 }
 
 async function removeWord(id) {
-  if (!confirm('Bu kelimeyi silmek istediğinize emin misiniz?')) return
+  const target = (vocab.allWords || []).find((w) => Number(w.id) === Number(id))
+  const ok = await confirmDialog({
+    title: 'Kelimeyi Sil',
+    message: target
+      ? `"${target.english}" kelimesini defterinizden kalıcı olarak silmek istediğinize emin misiniz?`
+      : 'Bu kelimeyi defterinizden kalıcı olarak silmek istediğinize emin misiniz?',
+    confirmText: 'Evet, Sil',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await vocab.deleteWord(id)
     showFeedback('Kelime silindi.')
@@ -396,6 +444,15 @@ async function handleJsonImport() {
             />
           </div>
 
+          <div class="filter-select-slot">
+            <AppSelect
+              v-model="sortBy"
+              :options="sortOptions"
+              size="sm"
+              aria-label="Sıralama"
+            />
+          </div>
+
           <button
             type="button"
             class="filter-chip-btn"
@@ -456,39 +513,42 @@ async function handleJsonImport() {
 
       <!-- Card Grid Mode -->
       <div v-else-if="viewMode === 'cards'" class="words-grid">
-        <div v-for="word in filteredWords" :key="word.id" class="word-card glass-card">
+        <div
+          v-for="word in filteredWords"
+          :key="word.id"
+          class="word-card glass-card"
+          :style="{ borderTopColor: resolveSectionColor(word.section_color) }"
+        >
           <div class="card-header">
-            <span class="section-badge">
-              <span class="sec-dot" :style="{ background: word.section_color || '#64748b' }"></span>
-              <span>{{ cleanSectionName(word.section_name) }}</span>
+            <span class="section-line" :title="cleanSectionName(word.section_name)">
+              <span class="sec-bar" :style="{ backgroundColor: resolveSectionColor(word.section_color) }"></span>
+              <span class="sec-label">{{ cleanSectionName(word.section_name) }}</span>
             </span>
-            <div class="card-top-right">
-              <span v-if="(word.wrong_count || 0) >= 2 && !isWordLearned(word)" class="weak-badge">
-                {{ word.wrong_count }} yanlış
-              </span>
-              <span class="type-badge">{{ word.word_type || 'Genel' }}</span>
-              <button
-                type="button"
-                class="star-btn"
-                :class="{ starred: word.is_favorite === 1 }"
-                :title="word.is_favorite === 1 ? 'Favorilerden çıkar' : 'Favorilere ekle'"
-                @click="toggleFav(word)"
-              >
-                <AppIcon :name="word.is_favorite === 1 ? 'star-filled' : 'star'" :size="16" />
-              </button>
-            </div>
+            <button
+              type="button"
+              class="star-btn"
+              :class="{ starred: word.is_favorite === 1 }"
+              :title="word.is_favorite === 1 ? 'Favorilerden çıkar' : 'Favorilere ekle'"
+              @click="toggleFav(word)"
+            >
+              <AppIcon :name="word.is_favorite === 1 ? 'star-filled' : 'star'" :size="15" />
+            </button>
           </div>
 
           <div class="card-body">
             <h3 class="word-en">{{ word.english }}</h3>
             <p class="word-tr">{{ word.turkish }}</p>
 
+            <div class="card-tags">
+              <span class="type-badge">{{ formatWordType(word.word_type) }}</span>
+            </div>
+
             <div v-if="word.synonyms" class="word-synonyms">
-              <strong>Eş Anlam:</strong> {{ word.synonyms }}
+              <span>Eş anlam:</span> {{ word.synonyms }}
             </div>
 
             <p v-if="word.example" class="word-example">"{{ word.example }}"</p>
-            <p v-if="word.notes" class="word-notes"><strong>Not:</strong> {{ word.notes }}</p>
+            <p v-if="word.notes" class="word-notes">{{ word.notes }}</p>
           </div>
 
           <div class="card-footer">
@@ -557,7 +617,7 @@ async function handleJsonImport() {
               </td>
               <td class="table-en-cell">{{ word.english }}</td>
               <td>{{ word.turkish }}</td>
-              <td><span class="type-badge mini">{{ word.word_type || 'Genel' }}</span></td>
+              <td><span class="type-badge mini">{{ formatWordType(word.word_type) }}</span></td>
               <td class="text-secondary">{{ word.synonyms || '—' }}</td>
               <td class="example-cell">{{ word.example ? `"${word.example}"` : '—' }}</td>
               <td>
@@ -622,7 +682,7 @@ async function handleJsonImport() {
             <div class="modal-header-row">
               <div>
                 <span class="modal-eyebrow">TOPLU VERİ AKTARIMI</span>
-                <h2>Toplu Kelime İçe Aktar (JSON)</h2>
+                <h2>Toplu Kelime İçe Aktar</h2>
               </div>
               <button type="button" class="modal-close-btn" aria-label="Kapat" @click="showImportModal = false">
                 <AppIcon name="x" :size="17" />
@@ -895,19 +955,45 @@ async function handleJsonImport() {
 }
 
 .word-card {
-  padding: 1.3rem;
+  padding: 1.35rem 1.45rem 1.15rem;
+  border-top: 2.5px solid #2c4a3e;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: 0.95rem;
 }
 
 .card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.65rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.section-line {
+  display: inline-flex;
+  align-items: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.sec-bar {
+  width: 3px;
+  height: 13px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+.sec-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .section-badge {
@@ -916,8 +1002,8 @@ async function handleJsonImport() {
   gap: 0.42rem;
   font-size: 0.74rem;
   font-weight: 600;
-  padding: 0.2rem 0.62rem;
-  border-radius: 7px;
+  padding: 0.2rem 0.58rem;
+  border-radius: 6px;
   background: var(--bg-primary);
   border: 1px solid var(--border);
   color: var(--text-secondary);
@@ -935,35 +1021,27 @@ async function handleJsonImport() {
   padding: 0.16rem 0.5rem;
 }
 
-.card-top-right {
+.card-tags {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
+  margin-top: 0.25rem;
 }
 
 .type-badge {
-  font-size: 0.73rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   font-weight: 600;
   color: var(--text-secondary);
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--bg-primary);
   border: 1px solid var(--border);
-  padding: 0.16rem 0.5rem;
+  padding: 0.16rem 0.52rem;
   border-radius: 6px;
 }
 
 .type-badge.mini {
-  font-size: 0.7rem;
-}
-
-.weak-badge {
-  font-size: 0.71rem;
-  font-weight: 700;
-  color: var(--warning);
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  padding: 0.14rem 0.48rem;
-  border-radius: 6px;
+  font-size: 0.68rem;
 }
 
 .star-btn {
@@ -973,51 +1051,64 @@ async function handleJsonImport() {
   align-items: center;
   justify-content: center;
   padding: 0.2rem;
-  transition: color 0.2s ease;
+  flex-shrink: 0;
+  transition: color 0.16s ease;
 }
 
 .star-btn:hover,
 .star-btn.starred {
-  color: var(--warning);
+  color: var(--text-primary);
 }
 
 .card-body {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.32rem;
+  flex: 1;
 }
 
 .word-en {
   font-family: var(--font-serif);
-  font-size: 1.35rem;
+  font-size: 1.42rem;
   font-weight: 600;
   color: var(--text-primary);
   letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 .word-tr {
-  font-size: 0.98rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--text-secondary);
+  line-height: 1.45;
 }
 
 .word-synonyms {
-  font-size: 0.825rem;
+  font-size: 0.815rem;
   color: var(--text-secondary);
-  margin-top: 0.2rem;
+  margin-top: 0.35rem;
+}
+
+.word-synonyms span {
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
 .word-example {
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: var(--text-secondary);
   font-style: italic;
+  line-height: 1.55;
   margin-top: 0.35rem;
 }
 
 .word-notes {
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   color: var(--text-muted);
-  margin-top: 0.2rem;
+  line-height: 1.5;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--border);
+  margin-top: 0.25rem;
 }
 
 .card-footer {
@@ -1025,29 +1116,33 @@ async function handleJsonImport() {
   align-items: center;
   justify-content: space-between;
   border-top: 1px solid var(--border);
-  padding-top: 0.8rem;
+  padding-top: 0.75rem;
 }
 
 .diff-level {
   display: flex;
-  gap: 0.3rem;
+  gap: 0.28rem;
 }
 
 .dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--border-strong);
 }
 
 .dot.filled {
-  background: var(--success);
+  background: #162922;
+}
+
+[data-theme="dark"] .dot.filled {
+  background: #d6c8ae;
 }
 
 .mini-actions-row {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
   justify-content: flex-end;
 }
 
@@ -1055,38 +1150,36 @@ async function handleJsonImport() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 29px;
-  height: 29px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary);
-  transition: all 0.2s ease;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
 }
 
 .mini-icon-btn:hover {
-  background: var(--accent-soft);
+  background: var(--bg-primary);
   color: var(--text-primary);
-  border-color: var(--border-strong);
+  border-color: var(--border);
 }
 
 .learn-btn:hover {
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--success);
-  border-color: rgba(16, 185, 129, 0.35);
+  color: #163a2c;
 }
 
-.unlearn-btn:hover,
-.edit-btn:hover {
-  background: rgba(245, 158, 11, 0.14);
-  color: var(--warning);
-  border-color: rgba(245, 158, 11, 0.35);
+[data-theme="dark"] .learn-btn:hover {
+  color: #a9cebc;
 }
 
 .del-btn:hover {
-  background: rgba(239, 68, 68, 0.14);
-  color: var(--error);
-  border-color: rgba(239, 68, 68, 0.35);
+  color: #8e3535;
+  border-color: rgba(142, 53, 53, 0.28);
+}
+
+[data-theme="dark"] .del-btn:hover {
+  color: #dca0a0;
 }
 
 .table-wrapper {

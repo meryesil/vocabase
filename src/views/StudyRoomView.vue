@@ -340,25 +340,12 @@ onUnmounted(() => {
                 <strong>{{ s.label }}</strong>
                 <span class="st-desc">{{ s.desc }}</span>
               </button>
-
-              <div v-if="studyTimer.activeSounds[s.id]" class="sound-vol-row">
-                <input
-                  type="range"
-                  min="0.1"
-                  max="1"
-                  step="0.05"
-                  :value="studyTimer.soundVolumes[s.id]"
-                  class="clean-range"
-                  :aria-label="`${s.label} ses seviyesi`"
-                  @input="studyTimer.updateSoundVolume(s.id, $event.target.value)"
-                />
-              </div>
             </div>
           </div>
 
           <div class="master-vol-bar">
             <AppIcon :name="studyTimer.masterVolume > 0 ? 'volume' : 'volume-x'" :size="14" class="mv-ic" />
-            <span class="mv-lbl">Ana Ses</span>
+            <span class="mv-lbl">Ses Düzeyi</span>
             <input
               type="range"
               min="0"
@@ -543,22 +530,19 @@ onUnmounted(() => {
 .cockpit-card {
   width: 100%;
   border-radius: 15px;
-  background: linear-gradient(155deg, #f4f0e8 0%, #eae3d6 100%);
-  border: 1px solid #dcd3c3;
-  color: #17221d;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-top: 3px solid #162922;
+  color: var(--text-primary);
   padding: 1.5rem 1.6rem;
   display: grid;
   grid-template-columns: 204px minmax(0, 1fr);
   gap: 1.55rem;
   align-items: center;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 
 [data-theme="dark"] .cockpit-card {
-  background: linear-gradient(155deg, #1b1a17 0%, #141311 100%);
-  border-color: rgba(214, 200, 174, 0.2);
-  color: #f4f1ea;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-top-color: #d6c8ae;
 }
 
 .cockpit-ring-col {
@@ -575,15 +559,8 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #fcfbf8;
-  box-shadow:
-    inset 0 1px 3px rgba(28, 24, 18, 0.05),
-    0 2px 10px rgba(28, 24, 18, 0.06);
-}
-
-[data-theme="dark"] .clock-stage {
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
 }
 
 .clock-ring {
@@ -596,12 +573,8 @@ onUnmounted(() => {
 
 .ring-track {
   fill: none;
-  stroke: rgba(28, 24, 18, 0.1);
+  stroke: var(--border);
   stroke-width: 4.5;
-}
-
-[data-theme="dark"] .ring-track {
-  stroke: rgba(214, 200, 174, 0.14);
 }
 
 .ring-progress {
@@ -635,11 +608,7 @@ onUnmounted(() => {
   font-size: 0.61rem;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: #635b4e;
-}
-
-[data-theme="dark"] .clock-status {
-  color: #c6b9a1;
+  color: var(--text-muted);
 }
 
 .status-dot {
@@ -659,13 +628,9 @@ onUnmounted(() => {
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  color: #16241e;
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-[data-theme="dark"] .clock-digits {
-  color: #f6f3ec;
 }
 
 .clock-digits.has-hours {
@@ -676,19 +641,11 @@ onUnmounted(() => {
 .clock-elapsed {
   font-family: var(--font-mono);
   font-size: 0.69rem;
-  color: #6b6356;
-}
-
-[data-theme="dark"] .clock-elapsed {
-  color: #b7ae9c;
+  color: var(--text-secondary);
 }
 
 .clock-elapsed.muted {
-  color: #82796a;
-}
-
-[data-theme="dark"] .clock-elapsed.muted {
-  color: #8f8676;
+  color: var(--text-muted);
 }
 
 .cockpit-ctrl-col {
@@ -704,48 +661,31 @@ onUnmounted(() => {
   gap: 3px;
   padding: 3px;
   border-radius: 9px;
-  background: rgba(28, 24, 18, 0.065);
-  border: 1px solid rgba(28, 24, 18, 0.08);
-}
-
-[data-theme="dark"] .timer-mode-tabs {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(214, 200, 174, 0.14);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
 }
 
 .tm-btn {
   padding: 0.42rem 0.25rem;
   border-radius: 6px;
   background: transparent;
-  color: #635b4e;
+  color: var(--text-secondary);
   font-size: 0.76rem;
   font-weight: 600;
   transition: all 0.16s ease;
   white-space: nowrap;
 }
 
-[data-theme="dark"] .tm-btn {
-  color: #a69d8c;
-}
-
 .tm-btn:hover {
-  color: #16241e;
-}
-
-[data-theme="dark"] .tm-btn:hover {
-  color: #f6f3ec;
+  color: var(--text-primary);
 }
 
 .tm-btn.active {
-  background: #fcfbf8;
-  color: #16241e;
-  box-shadow: 0 1px 3px rgba(28, 24, 18, 0.12);
-}
-
-[data-theme="dark"] .tm-btn.active {
-  background: rgba(214, 200, 174, 0.16);
-  color: #f6f3ec;
-  box-shadow: none;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .duration-bar {
@@ -754,14 +694,9 @@ onUnmounted(() => {
   gap: 0.55rem;
   padding: 0.72rem 0.9rem;
   border-radius: 10px;
-  background: #fcfbf8;
-  border: 1px solid #e2dacb;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
   transition: opacity 0.2s ease;
-}
-
-[data-theme="dark"] .duration-bar {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(214, 200, 174, 0.14);
 }
 
 .duration-bar.locked {
@@ -778,11 +713,7 @@ onUnmounted(() => {
 .db-label {
   font-size: 0.78rem;
   font-weight: 600;
-  color: #5b5448;
-}
-
-[data-theme="dark"] .db-label {
-  color: #b7ae9c;
+  color: var(--text-secondary);
 }
 
 .db-controls {
@@ -795,9 +726,9 @@ onUnmounted(() => {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  background: #f2ede3;
-  border: 1px solid #dbd1bf;
-  color: #17221d;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.85rem;
   font-weight: 600;
@@ -808,14 +739,12 @@ onUnmounted(() => {
   transition: all 0.15s ease;
 }
 
-[data-theme="dark"] .db-step {
-  background: rgba(214, 200, 174, 0.09);
-  border-color: rgba(214, 200, 174, 0.18);
-  color: #f4f1ea;
-}
-
 .db-step:hover:not(:disabled) {
   border-color: #162922;
+}
+
+[data-theme="dark"] .db-step:hover:not(:disabled) {
+  border-color: #d6c8ae;
 }
 
 .db-step:disabled {
@@ -829,29 +758,20 @@ onUnmounted(() => {
   gap: 0.18rem;
   padding: 0.12rem 0.45rem;
   border-radius: 6px;
-  background: #f2ede3;
-  border: 1px solid #dbd1bf;
-}
-
-[data-theme="dark"] .db-value-wrap {
-  background: rgba(214, 200, 174, 0.09);
-  border-color: rgba(214, 200, 174, 0.18);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
 }
 
 .dur-num-input {
   width: 36px;
   background: transparent;
   border: none;
-  color: #16241e;
+  color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.88rem;
   font-weight: 700;
   text-align: right;
   appearance: textfield;
-}
-
-[data-theme="dark"] .dur-num-input {
-  color: #f6f3ec;
 }
 
 .dur-num-input::-webkit-inner-spin-button,
@@ -863,11 +783,7 @@ onUnmounted(() => {
 .dur-unit {
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  color: #756d5f;
-}
-
-[data-theme="dark"] .dur-unit {
-  color: #a69d8c;
+  color: var(--text-muted);
 }
 
 .dur-slider {
@@ -888,48 +804,35 @@ onUnmounted(() => {
 .stopwatch-note {
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #5b5448;
+  color: var(--text-secondary);
   padding: 0.65rem 0.85rem;
   border-radius: 8px;
-  background: #fcfbf8;
-  border: 1px solid #e2dacb;
-}
-
-[data-theme="dark"] .stopwatch-note {
-  color: #b7ae9c;
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(214, 200, 174, 0.14);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
 }
 
 .topic-input {
   width: 100%;
   padding: 0.6rem 0.85rem;
   border-radius: 9px;
-  background: #fcfbf8;
-  border: 1px solid #dfd6c6;
-  color: #16241e;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
   font-size: 0.84rem;
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-[data-theme="dark"] .topic-input {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(214, 200, 174, 0.16);
-  color: #f6f3ec;
-}
-
 .topic-input::placeholder {
-  color: #8c8373;
+  color: var(--text-muted);
 }
 
 .topic-input:focus {
   border-color: #162922;
-  background: #ffffff;
+  background: var(--bg-elevated);
 }
 
 [data-theme="dark"] .topic-input:focus {
   border-color: rgba(214, 200, 174, 0.45);
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .timer-controls {
@@ -944,9 +847,9 @@ onUnmounted(() => {
   height: 40px;
   padding: 0 0.82rem;
   border-radius: 9px;
-  background: #fcfbf8;
-  border: 1px solid #dbd1bf;
-  color: #3d382f;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 600;
   display: inline-flex;
@@ -956,28 +859,15 @@ onUnmounted(() => {
   transition: all 0.15s ease;
 }
 
-[data-theme="dark"] .tc-icon-btn,
-[data-theme="dark"] .tc-save-btn {
-  background: rgba(214, 200, 174, 0.09);
-  border-color: rgba(214, 200, 174, 0.18);
-  color: #dfd6c6;
-}
-
 .tc-icon-btn {
   padding: 0;
 }
 
 .tc-icon-btn:hover,
 .tc-save-btn:hover:not(:disabled) {
-  border-color: #162922;
-  background: #ffffff;
-  color: #16241e;
-}
-
-[data-theme="dark"] .tc-icon-btn:hover,
-[data-theme="dark"] .tc-save-btn:hover:not(:disabled) {
-  background: rgba(214, 200, 174, 0.18);
-  color: #ffffff;
+  border-color: var(--text-primary);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
 }
 
 .tc-save-btn:disabled {
@@ -1006,9 +896,9 @@ onUnmounted(() => {
 }
 
 [data-theme="dark"] .tc-main-btn {
-  background: linear-gradient(180deg, #f4efe4 0%, #e1d6c1 100%);
-  color: #14241e;
-  border-color: rgba(244, 239, 228, 0.85);
+  background: linear-gradient(180deg, #f4f4f5 0%, #e4e4e7 100%);
+  color: #101d18;
+  border-color: rgba(244, 244, 245, 0.85);
 }
 
 .tc-main-btn:hover {

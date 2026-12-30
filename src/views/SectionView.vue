@@ -6,6 +6,7 @@ import AppNavbar from '@/components/AppNavbar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import WordEditorModal from '@/components/WordEditorModal.vue'
+import { confirmDialog } from '@/composables/useConfirm.js'
 import { resolveSectionIcon, resolveSectionColor, cleanSectionName } from '@/utils/sectionIcons.js'
 
 const route = useRoute()
@@ -17,7 +18,21 @@ const editingWordId = ref(null)
 const savingWord = ref(false)
 const modalError = ref('')
 const search = ref('')
+const sortBy = ref('newest')
 const feedbackMsg = ref({ text: '', type: 'error' })
+
+const sortOptions = [
+  { value: 'newest', label: 'En Yeni Eklenen' },
+  { value: 'most_wrong', label: 'En Çok Yanlış Yapılan' },
+  { value: 'alphabetical', label: 'Alfabetik A–Z' },
+  { value: 'difficulty_desc', label: 'Zorluk: İleri → Temel' },
+]
+
+function formatWordType(type) {
+  if (!type) return 'Genel'
+  const strippedEnglish = type.replace(/\s*\((Preposition|Conjunction|Verb|Noun|Adjective|Adverb|Idiom)\)\s*/gi, '')
+  return strippedEnglish.replace(/\s*\(([^)]+)\)/g, ' · $1').trim()
+}
 
 const wordForm = ref({
   english: '',
@@ -58,6 +73,22 @@ const filteredWords = computed(() => {
     )
   }
   return list.slice().sort((a, b) => {
+    if (sortBy.value === 'most_wrong') {
+      return (
+        (b.wrong_count || 0) - (a.wrong_count || 0) ||
+        (b.is_favorite || 0) - (a.is_favorite || 0) ||
+        new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      )
+    }
+    if (sortBy.value === 'alphabetical') {
+      return (a.english || '').localeCompare(b.english || '', 'en', { sensitivity: 'base' })
+    }
+    if (sortBy.value === 'difficulty_desc') {
+      return (
+        (Number(b.difficulty) || 2) - (Number(a.difficulty) || 2) ||
+        (a.english || '').localeCompare(b.english || '', 'en', { sensitivity: 'base' })
+      )
+    }
     return (b.is_favorite || 0) - (a.is_favorite || 0) || new Date(b.created_at || 0) - new Date(a.created_at || 0)
   })
 })
@@ -132,7 +163,12 @@ async function executeMove() {
 }
 
 async function markLearned(word) {
-  if (!confirm(`"${word.english}" kelimesini Öğrenilen Kelimeler arşivine taşımak istiyor musunuz?`)) return
+  const ok = await confirmDialog({
+    title: 'Öğrenildi Olarak İşaretle',
+    message: `"${word.english}" kelimesini Öğrenilen Kelimeler arşivine taşımak istiyor musunuz?`,
+    confirmText: 'Öğrenildi İşaretle',
+  })
+  if (!ok) return
   try {
     await vocab.markAsLearned(word.id)
     await vocab.fetchWords(sectionId.value)
@@ -143,9 +179,12 @@ async function markLearned(word) {
 }
 
 async function unlearnWord(word) {
-  if (!confirm(`"${word.english}" kelimesini Öğrenilenler arşivinden çıkarıp aktif çalışmaya almak istiyor musunuz?`)) {
-    return
-  }
+  const ok = await confirmDialog({
+    title: 'Aktif Çalışmaya Geri Al',
+    message: `"${word.english}" kelimesini Öğrenilenler arşivinden çıkarıp aktif çalışmaya almak istiyor musunuz?`,
+    confirmText: 'Geri Al',
+  })
+  if (!ok) return
   try {
     await vocab.markAsUnlearned(word.id)
     await vocab.fetchWords(sectionId.value)
@@ -265,7 +304,16 @@ async function toggleFav(word) {
 }
 
 async function removeWord(id) {
-  if (!confirm('Bu kelimeyi silmek istediğinize emin misiniz?')) return
+  const target = (vocab.words || []).find((w) => Number(w.id) === Number(id))
+  const ok = await confirmDialog({
+    title: 'Kelimeyi Sil',
+    message: target
+      ? `"${target.english}" kelimesini bu bölümden kalıcı olarak silmek istediğinize emin misiniz?`
+      : 'Bu kelimeyi silmek istediğinize emin misiniz?',
+    confirmText: 'Evet, Sil',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await vocab.deleteWord(id)
     showFeedback('Kelime silindi.', 'success')
@@ -318,14 +366,24 @@ async function removeWord(id) {
         </div>
       </header>
 
-      <div class="search-bar">
-        <AppIcon name="search" :size="16" class="search-icon" />
-        <input
-          v-model="search"
-          class="form-input search-input"
-          placeholder="Bu bölümde İngilizce, Türkçe veya eş anlam ara..."
-          type="search"
-        />
+      <div class="section-toolbar">
+        <div class="search-bar">
+          <AppIcon name="search" :size="16" class="search-icon" />
+          <input
+            v-model="search"
+            class="form-input search-input"
+            placeholder="Bu bölümde İngilizce, Türkçe veya eş anlam ara..."
+            type="search"
+          />
+        </div>
+        <div class="section-sort-slot">
+          <AppSelect
+            v-model="sortBy"
+            :options="sortOptions"
+            size="sm"
+            aria-label="Sıralama"
+          />
+        </div>
       </div>
 
       <div v-if="vocab.loading" class="loading">Yükleniyor...</div>
@@ -343,14 +401,16 @@ async function removeWord(id) {
       </div>
 
       <div v-else class="words-list">
-        <div v-for="word in filteredWords" :key="word.id" class="word-card glass-card">
+        <div
+          v-for="word in filteredWords"
+          :key="word.id"
+          class="word-card glass-card"
+          :style="{ borderTopColor: resolveSectionColor(section?.color) }"
+        >
           <div class="word-main">
             <div class="word-header">
               <span class="word-en">{{ word.english }}</span>
-              <span class="type-badge">{{ word.word_type || 'Genel' }}</span>
-              <span v-if="(word.wrong_count || 0) >= 2 && !isWordLearned(word)" class="weak-badge">
-                {{ word.wrong_count }} yanlış
-              </span>
+              <span class="type-badge">{{ formatWordType(word.word_type) }}</span>
               <button
                 type="button"
                 class="star-btn"
@@ -592,11 +652,31 @@ async function removeWord(id) {
   flex-wrap: wrap;
 }
 
+.section-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
 .search-bar {
   position: relative;
   display: flex;
   align-items: center;
-  margin-bottom: 1.5rem;
+  flex: 1;
+  min-width: 240px;
+}
+
+.section-sort-slot {
+  width: 215px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .section-sort-slot {
+    width: 100%;
+  }
 }
 
 .search-icon {
@@ -619,6 +699,7 @@ async function removeWord(id) {
 
 .word-card {
   padding: 1.25rem 1.4rem;
+  border-top: 2.5px solid #2c4a3e;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -656,16 +737,6 @@ async function removeWord(id) {
   border-radius: 6px;
 }
 
-.weak-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--warning);
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  padding: 0.14rem 0.5rem;
-  border-radius: 6px;
-}
-
 .star-btn {
   background: transparent;
   color: var(--text-muted);
@@ -674,12 +745,12 @@ async function removeWord(id) {
   justify-content: center;
   padding: 0.2rem;
   border-radius: 6px;
-  transition: color 0.2s ease, transform 0.15s ease;
+  transition: color 0.16s ease;
 }
 
 .star-btn:hover,
 .star-btn.starred {
-  color: var(--warning);
+  color: var(--text-primary);
 }
 
 .word-tr {
@@ -728,9 +799,15 @@ async function removeWord(id) {
 }
 
 .mastery-badge.mastered {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: var(--success);
+  background: #162922;
+  border-color: #162922;
+  color: #f6f4ee;
+}
+
+[data-theme="dark"] .mastery-badge.mastered {
+  background: #233830;
+  border-color: rgba(214, 200, 174, 0.24);
+  color: #f4f1ea;
 }
 
 .mini-actions-row {

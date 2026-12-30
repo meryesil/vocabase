@@ -82,7 +82,11 @@ function logout() {
             <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="15" />
           </button>
 
-          <RouterLink to="/profile" class="profile-pill" title="Profilim">
+          <RouterLink
+            to="/profile"
+            class="profile-pill"
+            :title="auth.user?.display_name ? `${auth.user.display_name} — Profilim` : 'Profilim'"
+          >
             <span class="nav-avatar">
               <img
                 v-if="auth.user?.avatar_url"
@@ -92,7 +96,7 @@ function logout() {
               />
               <span v-else class="nav-avatar-initials">{{ userInitials }}</span>
             </span>
-            <span class="user-name">{{ auth.user?.display_name }}</span>
+            <span class="user-name">Profilim</span>
           </RouterLink>
 
           <button type="button" class="nav-icon-btn logout-btn" title="Çıkış Yap" aria-label="Çıkış Yap" @click="logout">
@@ -309,9 +313,6 @@ function logout() {
   font-weight: 600;
   color: #f6f4ee;
   white-space: nowrap;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mobile-bottom-nav {

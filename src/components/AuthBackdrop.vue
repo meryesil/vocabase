@@ -1,4 +1,11 @@
 <script setup>
+defineProps({
+  subtle: {
+    type: Boolean,
+    default: false,
+  },
+})
+
 const wordRows = [
   {
     speed: 'slow',
@@ -69,7 +76,7 @@ const wordRows = [
 </script>
 
 <template>
-  <div class="lexicon-backdrop" aria-hidden="true">
+  <div class="lexicon-backdrop" :class="{ subtle }" aria-hidden="true">
     <div class="lexicon-field">
       <div
         v-for="(row, idx) in wordRows"
@@ -241,6 +248,55 @@ const wordRows = [
     rgba(247, 248, 250, 0.92) 0%,
     rgba(247, 248, 250, 0.52) 56%,
     rgba(247, 248, 250, 0.84) 100%
+  );
+}
+
+/* Subtle mode for Landing & Onboarding pages */
+.lexicon-backdrop.subtle .blur-far {
+  opacity: 0.14;
+  filter: blur(3.2px);
+}
+
+.lexicon-backdrop.subtle .blur-mid {
+  opacity: 0.22;
+  filter: blur(1.8px);
+}
+
+.lexicon-backdrop.subtle .blur-near {
+  opacity: 0.28;
+  filter: blur(1px);
+}
+
+[data-theme="light"] .lexicon-backdrop.subtle .blur-far {
+  opacity: 0.28;
+  filter: blur(3px);
+}
+
+[data-theme="light"] .lexicon-backdrop.subtle .blur-mid {
+  opacity: 0.38;
+  filter: blur(1.7px);
+}
+
+[data-theme="light"] .lexicon-backdrop.subtle .blur-near {
+  opacity: 0.45;
+  filter: blur(0.9px);
+}
+
+[data-theme="light"] .lexicon-backdrop.subtle .lexicon-vignette {
+  background: radial-gradient(
+    ellipse 72% 76% at 50% 44%,
+    rgba(246, 246, 247, 0.86) 0%,
+    rgba(246, 246, 247, 0.56) 62%,
+    rgba(246, 246, 247, 0.82) 100%
+  );
+}
+
+.lexicon-backdrop.subtle .lexicon-vignette {
+  background: radial-gradient(
+    ellipse 72% 76% at 50% 44%,
+    rgba(12, 12, 14, 0.84) 0%,
+    rgba(12, 12, 14, 0.58) 62%,
+    rgba(12, 12, 14, 0.84) 100%
   );
 }
 

@@ -109,14 +109,14 @@ function goToStudyRoom() {
   gap: 0.55rem;
   padding: 0.48rem 0.55rem 0.48rem 0.85rem;
   border-radius: 999px;
-  background: rgba(244, 240, 232, 0.95);
-  border: 1px solid #d9cfbe;
-  color: #17221d;
+  background: rgba(20, 36, 30, 0.95);
+  border: 1px solid rgba(214, 200, 174, 0.28);
+  color: #f6f4ee;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    0 12px 28px rgba(24, 20, 14, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    0 14px 32px rgba(15, 28, 23, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -124,24 +124,11 @@ function goToStudyRoom() {
   padding: 0;
 }
 
-[data-theme="dark"] .floating-study-dock {
-  background: rgba(27, 26, 23, 0.95);
-  border-color: rgba(214, 200, 174, 0.24);
-  color: #f4f1ea;
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
 .floating-study-dock:hover {
   transform: translateY(-2px);
   box-shadow:
-    0 16px 34px rgba(18, 34, 28, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-[data-theme="dark"] .floating-study-dock:hover {
-  box-shadow: 0 20px 42px rgba(0, 0, 0, 0.58);
+    0 18px 38px rgba(15, 28, 23, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .dock-mini-chip {
@@ -175,16 +162,11 @@ function goToStudyRoom() {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #a59b8a;
+  background: rgba(214, 200, 174, 0.45);
   flex-shrink: 0;
 }
 
 .dock-dot.active {
-  background: #162922;
-  box-shadow: 0 0 0 3px rgba(22, 41, 34, 0.16);
-}
-
-[data-theme="dark"] .dock-dot.active {
   background: #d6c8ae;
   box-shadow: 0 0 0 3px rgba(214, 200, 174, 0.22);
 }
@@ -201,20 +183,17 @@ function goToStudyRoom() {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+  color: #ffffff;
 }
 
 .dock-topic {
   font-size: 0.68rem;
   font-weight: 600;
-  color: #6b6356;
+  color: rgba(244, 241, 234, 0.72);
   max-width: 145px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-[data-theme="dark"] .dock-topic {
-  color: #b7ae9c;
 }
 
 .dock-actions {
@@ -222,11 +201,7 @@ function goToStudyRoom() {
   align-items: center;
   gap: 0.3rem;
   padding-left: 0.35rem;
-  border-left: 1px solid rgba(28, 24, 18, 0.12);
-}
-
-[data-theme="dark"] .dock-actions {
-  border-left-color: rgba(214, 200, 174, 0.16);
+  border-left: 1px solid rgba(214, 200, 174, 0.18);
 }
 
 .dock-sound-badge {
@@ -236,10 +211,6 @@ function goToStudyRoom() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #5b5448;
-}
-
-[data-theme="dark"] .dock-sound-badge {
   color: #d6c8ae;
 }
 
@@ -250,38 +221,21 @@ function goToStudyRoom() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(28, 24, 18, 0.08);
-  color: inherit;
+  background: rgba(255, 255, 255, 0.09);
+  color: #f6f4ee;
   transition: background-color 0.15s ease;
 }
 
 .dock-icon-btn:hover {
-  background: rgba(28, 24, 18, 0.16);
-}
-
-[data-theme="dark"] .dock-icon-btn {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-[data-theme="dark"] .dock-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .dock-play-btn {
-  background: #162922;
-  color: #f6f4ee;
-}
-
-.dock-play-btn:hover {
-  background: #203c32;
-}
-
-[data-theme="dark"] .dock-play-btn {
-  background: #ece4d5;
+  background: #f6f4ee;
   color: #14241e;
 }
 
-[data-theme="dark"] .dock-play-btn:hover {
+.dock-play-btn:hover {
   background: #ffffff;
 }
 

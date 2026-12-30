@@ -40,10 +40,10 @@ const toast = ref({ text: '', type: 'success' })
 let toastTimer = null
 
 const NAV_ITEMS = [
-  { id: 'personal', label: 'Kişisel Profil', desc: 'Kimlik, biyografi ve günlük hedef', icon: 'user' },
-  { id: 'exam', label: 'Sınav & Hedef Planı', desc: 'YÖKDİL / YDS ve puan hedefi', icon: 'graduation' },
-  { id: 'security', label: 'Hesap Güvenliği', desc: 'E-posta ve güçlü şifre yönetimi', icon: 'lock' },
-  { id: 'preferences', label: 'Görünüm & Veri', desc: 'Tema, yedekleme ve hesap işlemleri', icon: 'sliders' },
+  { id: 'personal', label: 'Kişisel Profil', icon: 'user' },
+  { id: 'exam', label: 'Sınav & Hedef', icon: 'graduation' },
+  { id: 'security', label: 'Güvenlik', icon: 'lock' },
+  { id: 'preferences', label: 'Görünüm & Veri', icon: 'sliders' },
 ]
 
 // Personal Form
@@ -447,511 +447,497 @@ function logout() {
     </Transition>
 
     <div class="container profile-content">
-      <header class="profile-page-head">
-        <span class="card-kicker">HESAP YÖNETİMİ</span>
-        <h1>Profil ve Ayarlar</h1>
-      </header>
+      <!-- UNIFIED HORIZONTAL ACCOUNT HEADER -->
+      <section class="account-hero glass-card">
+        <div class="ah-left">
+          <div class="avatar-box">
+            <button
+              type="button"
+              class="avatar-btn"
+              :disabled="uploadingAvatar"
+              title="Profil fotoğrafını değiştir"
+              @click="triggerAvatarPicker"
+            >
+              <img
+                v-if="auth.user?.avatar_url"
+                :src="auth.user.avatar_url"
+                :alt="auth.user.display_name"
+                class="avatar-img"
+              />
+              <span v-else class="avatar-monogram">{{ initials }}</span>
+              <span class="avatar-overlay">
+                <AppIcon name="camera" :size="16" />
+              </span>
+            </button>
+            <input
+              ref="fileInputRef"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              class="hidden-file-input"
+              @change="handleAvatarChange"
+            />
+          </div>
 
-      <!-- EXECUTIVE TWO-COLUMN SETTINGS ARCHITECTURE -->
-      <div class="profile-layout">
-        <!-- LEFT SIDEBAR: IDENTITY CARD + VERTICAL NAV -->
-        <aside class="profile-sidebar">
-          <div class="identity-card glass-card">
-            <div class="id-banner" aria-hidden="true"></div>
+          <div class="ah-identity">
+            <div class="ah-name-row">
+              <h1>{{ auth.user?.display_name }}</h1>
+              <span v-if="currentExamSummary" class="ah-exam-pill">{{ currentExamSummary }}</span>
+            </div>
+            <p class="ah-meta">
+              <span>{{ auth.user?.email }}</span>
+              <template v-if="memberSince">
+                <span class="ah-dot">·</span>
+                <span>Üyelik: {{ memberSince }}</span>
+              </template>
+            </p>
+            <div class="ah-photo-actions">
+              <button
+                type="button"
+                class="ah-link-btn"
+                :disabled="uploadingAvatar"
+                @click="triggerAvatarPicker"
+              >
+                <AppIcon name="camera" :size="12" />
+                <span>{{ auth.user?.avatar_url ? 'Fotoğrafı Değiştir' : 'Fotoğraf Yükle' }}</span>
+              </button>
+              <button
+                v-if="auth.user?.avatar_url"
+                type="button"
+                class="ah-link-btn danger"
+                :disabled="uploadingAvatar"
+                @click="removeAvatar"
+              >
+                <span>Kaldır</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
-            <div class="id-body">
-              <div class="avatar-row">
-                <div class="avatar-shell">
-                  <button
-                    type="button"
-                    class="avatar-btn"
-                    :disabled="uploadingAvatar"
-                    title="Profil fotoğrafını değiştir"
-                    @click="triggerAvatarPicker"
-                  >
-                    <img
-                      v-if="auth.user?.avatar_url"
-                      :src="auth.user.avatar_url"
-                      :alt="auth.user.display_name"
-                      class="avatar-img"
-                    />
-                    <span v-else class="avatar-monogram">{{ initials }}</span>
-                    <span class="avatar-overlay">
-                      <AppIcon name="camera" :size="16" />
-                    </span>
-                  </button>
-                  <input
-                    ref="fileInputRef"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    class="hidden-file-input"
-                    @change="handleAvatarChange"
-                  />
-                </div>
+        <div class="ah-stats">
+          <div class="ahs-item">
+            <span class="ahs-val">{{ vocab.stats?.totalWords ?? 0 }}</span>
+            <span class="ahs-lbl">Kelime</span>
+          </div>
+          <div class="ahs-item">
+            <span class="ahs-val">{{ vocab.stats?.learned ?? 0 }}</span>
+            <span class="ahs-lbl">Öğrenilen</span>
+          </div>
+          <div class="ahs-item">
+            <span class="ahs-val">{{ vocab.stats?.sectionCount ?? 0 }}</span>
+            <span class="ahs-lbl">Bölüm</span>
+          </div>
+          <div class="ahs-item">
+            <span class="ahs-val">{{ auth.user?.daily_goal || 15 }}</span>
+            <span class="ahs-lbl">Günlük</span>
+          </div>
+        </div>
+      </section>
 
-                <div class="avatar-mini-btns">
-                  <button
-                    type="button"
-                    class="mini-pill-btn"
-                    :disabled="uploadingAvatar"
-                    @click="triggerAvatarPicker"
-                  >
-                    <AppIcon name="camera" :size="12" />
-                    <span>{{ auth.user?.avatar_url ? 'Değiştir' : 'Yükle' }}</span>
-                  </button>
-                  <button
-                    v-if="auth.user?.avatar_url"
-                    type="button"
-                    class="mini-pill-btn del"
-                    :disabled="uploadingAvatar"
-                    title="Fotoğrafı kaldır"
-                    aria-label="Fotoğrafı kaldır"
-                    @click="removeAvatar"
-                  >
-                    <AppIcon name="trash" :size="12" />
-                  </button>
-                </div>
+      <!-- CLEAN HORIZONTAL UNDERLINE TAB BAR -->
+      <nav class="tab-bar" role="tablist" aria-label="Profil Ayar Sekmeleri">
+        <button
+          v-for="item in NAV_ITEMS"
+          :key="item.id"
+          type="button"
+          role="tab"
+          class="tab-btn"
+          :class="{ active: activeTab === item.id }"
+          :aria-selected="activeTab === item.id"
+          @click="activeTab = item.id"
+        >
+          <AppIcon :name="item.icon" :size="15" />
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
+
+      <!-- SINGLE SERENE HORIZONTAL-ROW SETTINGS SHEET -->
+      <main class="settings-sheet glass-card">
+        <!-- TAB 1: PERSONAL PROFILE -->
+        <form v-if="activeTab === 'personal'" @submit.prevent="savePersonalProfile" class="sheet-body">
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Kimlik Bilgileri</h3>
+              <p>Uygulama genelinde görünen adınız ve çalışma amacınız.</p>
+            </div>
+            <div class="sr-control grid-2">
+              <div class="form-group">
+                <label for="prof-name">Ad Soyad</label>
+                <input
+                  id="prof-name"
+                  v-model="displayName"
+                  class="form-input"
+                  placeholder="Adınız ve soyadınız"
+                  required
+                />
               </div>
-
-              <h2 class="id-name">{{ auth.user?.display_name }}</h2>
-              <p class="id-email">{{ auth.user?.email }}</p>
-
-              <p v-if="currentExamSummary" class="id-exam-tag">{{ currentExamSummary }}</p>
-              <p v-if="auth.user?.study_note" class="id-note">{{ auth.user.study_note }}</p>
-              <p v-if="auth.user?.bio" class="id-bio">"{{ auth.user.bio }}"</p>
-
-              <div class="id-stats">
-                <div class="ids-cell">
-                  <span class="ids-val">{{ vocab.stats?.totalWords ?? 0 }}</span>
-                  <span class="ids-lbl">Kelime</span>
-                </div>
-                <div class="ids-cell">
-                  <span class="ids-val">{{ vocab.stats?.learned ?? 0 }}</span>
-                  <span class="ids-lbl">Öğrenilen</span>
-                </div>
-                <div class="ids-cell">
-                  <span class="ids-val">{{ vocab.stats?.sectionCount ?? 0 }}</span>
-                  <span class="ids-lbl">Bölüm</span>
-                </div>
-                <div class="ids-cell">
-                  <span class="ids-val">{{ auth.user?.daily_goal || 15 }}</span>
-                  <span class="ids-lbl">Günlük</span>
-                </div>
+              <div class="form-group">
+                <label for="prof-note">Akademik Amaç / Kurum</label>
+                <input
+                  id="prof-note"
+                  v-model="studyNote"
+                  class="form-input"
+                  maxlength="160"
+                  placeholder="Örn: Yüksek Lisans · Fen Bilimleri"
+                />
               </div>
-
-              <div v-if="memberSince" class="id-since">Üyelik · {{ memberSince }}</div>
             </div>
           </div>
 
-          <!-- Vertical Settings Navigation -->
-          <nav class="side-nav glass-card" aria-label="Profil Sekmeleri">
-            <button
-              v-for="item in NAV_ITEMS"
-              :key="item.id"
-              type="button"
-              class="snav-item"
-              :class="{ active: activeTab === item.id }"
-              @click="activeTab = item.id"
-            >
-              <span class="snav-ic">
-                <AppIcon :name="item.icon" :size="15" />
-              </span>
-              <span class="snav-text">
-                <strong>{{ item.label }}</strong>
-                <small>{{ item.desc }}</small>
-              </span>
-            </button>
-          </nav>
-        </aside>
-
-        <!-- RIGHT CANVAS: ACTIVE SETTINGS SECTION -->
-        <main class="profile-canvas">
-          <!-- TAB 1: PERSONAL PROFILE -->
-          <section v-if="activeTab === 'personal'" class="settings-card glass-card">
-            <div class="card-head">
-              <div>
-                <span class="card-kicker">KİŞİSEL KİMLİK</span>
-                <h2>Profil ve Çalışma Notu</h2>
-                <p class="card-sub">Hesabınızda görünen isim, akademik amaç ve günlük kelime hedefiniz.</p>
-              </div>
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Hakkımda Notu</h3>
+              <p>Hazırlık süreciniz veya kendinize hatırlatmak istediğiniz kısa bir not.</p>
             </div>
-
-            <form @submit.prevent="savePersonalProfile" class="settings-form">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label for="prof-name">Ad Soyad</label>
-                  <input
-                    id="prof-name"
-                    v-model="displayName"
-                    class="form-input"
-                    placeholder="Adınız ve soyadınız"
-                    required
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label for="prof-note">Akademik Amaç / Hedef Kurum</label>
-                  <input
-                    id="prof-note"
-                    v-model="studyNote"
-                    class="form-input"
-                    maxlength="160"
-                    placeholder="Örn: Yüksek Lisans Başvurusu · Fen Bilimleri"
-                  />
-                </div>
-              </div>
-
+            <div class="sr-control">
               <div class="form-group">
                 <div class="label-row">
-                  <label for="prof-bio">Hakkımda &amp; Çalışma Motivasyonum</label>
+                  <label for="prof-bio">Kısa Açıklama</label>
                   <span class="char-counter">{{ bio.length }} / 400</span>
                 </div>
                 <textarea
                   id="prof-bio"
                   v-model="bio"
                   class="form-input bio-textarea"
-                  rows="4"
+                  rows="3"
                   maxlength="400"
-                  placeholder="Hazırlık süreciniz, çalışma rutininiz veya kendinize hatırlatmak istediğiniz kısa not..."
+                  placeholder="Çalışma rutininiz veya motivasyon notunuz..."
                 ></textarea>
               </div>
-
-              <div class="form-group">
-                <label>Günlük Kelime Çalışma Hedefi</label>
-                <div class="goal-row">
-                  <div class="goal-presets">
-                    <button
-                      v-for="preset in dailyGoalPresets"
-                      :key="preset"
-                      type="button"
-                      class="goal-chip"
-                      :class="{ active: Number(dailyGoal) === preset }"
-                      @click="dailyGoal = preset"
-                    >
-                      {{ preset }} kelime
-                    </button>
-                  </div>
-                  <div class="goal-custom">
-                    <input
-                      v-model.number="dailyGoal"
-                      type="number"
-                      min="5"
-                      max="200"
-                      step="1"
-                      class="form-input goal-input"
-                      aria-label="Günlük kelime hedefi"
-                    />
-                    <span class="goal-unit">/ gün</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="form-footer">
-                <button type="submit" class="btn btn-primary" :disabled="savingPersonal">
-                  <AppIcon v-if="!savingPersonal" name="check" :size="15" />
-                  <span>{{ savingPersonal ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet' }}</span>
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <!-- TAB 2: EXAM PROFILE -->
-          <section v-else-if="activeTab === 'exam'" class="settings-card glass-card">
-            <div class="card-head">
-              <div>
-                <span class="card-kicker">ÖSYM SINAV PLANI</span>
-                <h2>Sınav Hedefi ve Geçmiş Bilgileri</h2>
-                <p class="card-sub">Ana ekrandaki sınav sayacı ve önerilen kelime paketleri bu profile göre ayarlanır.</p>
-              </div>
             </div>
-
-            <form @submit.prevent="saveExamSettings" class="settings-form">
-              <div class="form-group">
-                <label>Sınav Türü</label>
-                <div class="choice-grid-2">
-                  <button
-                    v-for="exam in EXAM_OPTIONS"
-                    :key="exam.id"
-                    type="button"
-                    class="choice-tile"
-                    :class="{ active: examGoal === exam.id }"
-                    @click="examGoal = exam.id"
-                  >
-                    <div class="ct-head">
-                      <strong>{{ exam.name }}</strong>
-                      <span class="ct-radio" :class="{ checked: examGoal === exam.id }">
-                        <AppIcon v-if="examGoal === exam.id" name="check" :size="11" :stroke-width="2.6" />
-                      </span>
-                    </div>
-                    <span>{{ exam.desc }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div v-if="examGoal === 'yokdil'" class="form-group">
-                <label>YÖKDİL Alanı</label>
-                <div class="choice-grid-3">
-                  <button
-                    v-for="field in YOKDIL_FIELDS"
-                    :key="field.id"
-                    type="button"
-                    class="choice-tile compact"
-                    :class="{ active: examField === field.id }"
-                    @click="examField = field.id"
-                  >
-                    <div class="ct-head">
-                      <strong>{{ field.name }}</strong>
-                      <span class="ct-radio" :class="{ checked: examField === field.id }">
-                        <AppIcon v-if="examField === field.id" name="check" :size="11" :stroke-width="2.6" />
-                      </span>
-                    </div>
-                    <span>{{ field.desc }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <div class="label-row">
-                  <label>Hedef Puan</label>
-                  <span class="mono-meta">En az {{ requiredCorrect }} / 80 doğru gerekir</span>
-                </div>
-                <div class="target-presets-row">
-                  <button
-                    v-for="p in TARGET_SCORE_PRESETS"
-                    :key="p.score"
-                    type="button"
-                    class="score-chip"
-                    :class="{ active: Number(targetScore) === p.score }"
-                    @click="targetScore = p.score"
-                  >
-                    <strong>{{ p.score }}</strong>
-                    <span>{{ p.note }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label>Önceki Sınav Geçmişi</label>
-                <div class="seg-toggle">
-                  <button
-                    type="button"
-                    class="seg-opt"
-                    :class="{ active: !hasTakenExam }"
-                    @click="hasTakenExam = false"
-                  >
-                    İlk kez hazırlanıyorum
-                  </button>
-                  <button
-                    type="button"
-                    class="seg-opt"
-                    :class="{ active: hasTakenExam }"
-                    @click="hasTakenExam = true"
-                  >
-                    Daha önce sınava girdim
-                  </button>
-                </div>
-
-                <div v-if="hasTakenExam" class="prev-exam-grid">
-                  <div class="form-group">
-                    <label>Girilen Sınav</label>
-                    <div class="seg-toggle compact">
-                      <button
-                        type="button"
-                        class="seg-opt"
-                        :class="{ active: prevExamType === 'yokdil' }"
-                        @click="prevExamType = 'yokdil'"
-                      >
-                        YÖKDİL
-                      </button>
-                      <button
-                        type="button"
-                        class="seg-opt"
-                        :class="{ active: prevExamType === 'yds' }"
-                        @click="prevExamType = 'yds'"
-                      >
-                        YDS
-                      </button>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label for="pe-correct">Doğru (0–80)</label>
-                    <input id="pe-correct" v-model="prevExamCorrect" type="number" min="0" max="80" class="form-input" placeholder="48" />
-                  </div>
-                  <div class="form-group">
-                    <label for="pe-wrong">Yanlış (0–80)</label>
-                    <input id="pe-wrong" v-model="prevExamWrong" type="number" min="0" max="80" class="form-input" placeholder="24" />
-                  </div>
-                  <div class="form-group">
-                    <label for="pe-score">Alınan Puan</label>
-                    <input
-                      id="pe-score"
-                      v-model="prevExamScore"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.25"
-                      class="form-input"
-                      placeholder="60"
-                      @input="scoreManuallyEdited = true"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div class="form-footer">
-                <button type="submit" class="btn btn-primary" :disabled="savingExam">
-                  <AppIcon v-if="!savingExam" name="check" :size="15" />
-                  <span>{{ savingExam ? 'Güncelleniyor...' : 'Sınav Profilini Kaydet' }}</span>
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <!-- TAB 3: ACCOUNT SECURITY -->
-          <div v-else-if="activeTab === 'security'" class="canvas-stack">
-            <section class="settings-card glass-card">
-              <div class="card-head">
-                <div>
-                  <span class="card-kicker">GİRİŞ BİLGİSİ</span>
-                  <h2>E-posta Adresi</h2>
-                  <p class="card-sub">E-posta değişikliği için mevcut şifrenizle doğrulama gerekir.</p>
-                </div>
-              </div>
-
-              <form @submit.prevent="handleEmailUpdate" class="settings-form">
-                <div class="grid-2">
-                  <div class="form-group">
-                    <label for="em-new">Yeni E-posta Adresi</label>
-                    <input
-                      id="em-new"
-                      v-model="newEmail"
-                      type="email"
-                      class="form-input"
-                      placeholder="yeni@email.com"
-                      autocomplete="email"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label for="em-pw">Mevcut Şifre (Doğrulama)</label>
-                    <input
-                      id="em-pw"
-                      v-model="emailPassword"
-                      type="password"
-                      class="form-input"
-                      placeholder="Mevcut şifreniz"
-                      autocomplete="current-password"
-                    />
-                  </div>
-                </div>
-
-                <p v-if="emailError" class="error-msg" role="alert">{{ emailError }}</p>
-
-                <div class="form-footer">
-                  <button type="submit" class="btn btn-primary" :disabled="savingEmail">
-                    <AppIcon v-if="!savingEmail" name="check" :size="15" />
-                    <span>{{ savingEmail ? 'Güncelleniyor...' : 'E-postayı Güncelle' }}</span>
-                  </button>
-                </div>
-              </form>
-            </section>
-
-            <section class="settings-card glass-card">
-              <div class="card-head">
-                <div>
-                  <span class="card-kicker">ŞİFRE GÜVENLİĞİ</span>
-                  <h2>Şifre Değiştir</h2>
-                  <p class="card-sub">Güvenliğiniz için yeni şifreniz en az 8 karakter, en az 1 harf ve 1 rakam içermelidir.</p>
-                </div>
-              </div>
-
-              <form @submit.prevent="handlePasswordUpdate" class="settings-form">
-                <div class="grid-3">
-                  <div class="form-group">
-                    <label for="pw-cur">Mevcut Şifre</label>
-                    <div class="pw-wrap">
-                      <input
-                        id="pw-cur"
-                        v-model="currentPassword"
-                        :type="showCurrentPw ? 'text' : 'password'"
-                        class="form-input pw-input"
-                        placeholder="••••••••"
-                        autocomplete="current-password"
-                      />
-                      <button type="button" class="pw-eye" @click="showCurrentPw = !showCurrentPw">
-                        <AppIcon :name="showCurrentPw ? 'eye-off' : 'eye'" :size="15" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="pw-new">Yeni Şifre</label>
-                    <div class="pw-wrap">
-                      <input
-                        id="pw-new"
-                        v-model="newPassword"
-                        :type="showNewPw ? 'text' : 'password'"
-                        class="form-input pw-input"
-                        placeholder="Yeni şifreniz"
-                        autocomplete="new-password"
-                      />
-                      <button type="button" class="pw-eye" @click="showNewPw = !showNewPw">
-                        <AppIcon :name="showNewPw ? 'eye-off' : 'eye'" :size="15" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="pw-conf">Yeni Şifre (Tekrar)</label>
-                    <input
-                      id="pw-conf"
-                      v-model="confirmPassword"
-                      :type="showNewPw ? 'text' : 'password'"
-                      class="form-input"
-                      placeholder="Şifreyi doğrulayın"
-                      autocomplete="new-password"
-                    />
-                  </div>
-                </div>
-
-                <div class="pw-rules" aria-label="Şifre kuralları">
-                  <span class="pw-rule" :class="{ ok: newPwHasMinLen }">
-                    <AppIcon name="check" :size="12" :stroke-width="2.6" />
-                    <span>En az 8 karakter</span>
-                  </span>
-                  <span class="pw-rule" :class="{ ok: newPwHasLetter }">
-                    <AppIcon name="check" :size="12" :stroke-width="2.6" />
-                    <span>En az 1 harf</span>
-                  </span>
-                  <span class="pw-rule" :class="{ ok: newPwHasDigit }">
-                    <AppIcon name="check" :size="12" :stroke-width="2.6" />
-                    <span>En az 1 rakam</span>
-                  </span>
-                </div>
-
-                <p v-if="passwordError" class="error-msg" role="alert">{{ passwordError }}</p>
-
-                <div class="form-footer">
-                  <button type="submit" class="btn btn-primary" :disabled="savingPassword">
-                    <AppIcon v-if="!savingPassword" name="lock" :size="15" />
-                    <span>{{ savingPassword ? 'Güncelleniyor...' : 'Şifreyi Güncelle' }}</span>
-                  </button>
-                </div>
-              </form>
-            </section>
           </div>
 
-          <!-- TAB 4: APPEARANCE & DATA -->
-          <div v-else class="canvas-stack">
-            <section class="settings-card glass-card">
-              <div class="card-head">
-                <div>
-                  <span class="card-kicker">ARAYÜZ TERCİHİ</span>
-                  <h2>Görünüm Teması</h2>
-                  <p class="card-sub">Üst menüdeki tema anahtarıyla anlık senkronize çalışır.</p>
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Günlük Kelime Hedefi</h3>
+              <p>Her gün tekrar etmek istediğiniz hedef kelime sayısı.</p>
+            </div>
+            <div class="sr-control">
+              <div class="goal-row">
+                <div class="goal-presets">
+                  <button
+                    v-for="preset in dailyGoalPresets"
+                    :key="preset"
+                    type="button"
+                    class="goal-chip"
+                    :class="{ active: Number(dailyGoal) === preset }"
+                    @click="dailyGoal = preset"
+                  >
+                    {{ preset }} kelime
+                  </button>
+                </div>
+                <div class="goal-custom">
+                  <input
+                    v-model.number="dailyGoal"
+                    type="number"
+                    min="5"
+                    max="200"
+                    step="1"
+                    class="form-input goal-input"
+                    aria-label="Günlük kelime hedefi"
+                  />
+                  <span class="goal-unit">/ gün</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-footer">
+            <button type="submit" class="btn btn-primary" :disabled="savingPersonal">
+              <AppIcon v-if="!savingPersonal" name="check" :size="15" />
+              <span>{{ savingPersonal ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet' }}</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- TAB 2: EXAM PROFILE -->
+        <form v-else-if="activeTab === 'exam'" @submit.prevent="saveExamSettings" class="sheet-body">
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Sınav Türü</h3>
+              <p>Ana ekrandaki ÖSYM sayacı seçtiğiniz sınava göre hesaplanır.</p>
+            </div>
+            <div class="sr-control">
+              <div class="choice-grid-2">
+                <button
+                  v-for="exam in EXAM_OPTIONS"
+                  :key="exam.id"
+                  type="button"
+                  class="choice-tile"
+                  :class="{ active: examGoal === exam.id }"
+                  @click="examGoal = exam.id"
+                >
+                  <div class="ct-head">
+                    <strong>{{ exam.name }}</strong>
+                    <span class="ct-radio" :class="{ checked: examGoal === exam.id }">
+                      <AppIcon v-if="examGoal === exam.id" name="check" :size="11" :stroke-width="2.6" />
+                    </span>
+                  </div>
+                  <span>{{ exam.desc }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="examGoal === 'yokdil'" class="setting-row">
+            <div class="sr-label">
+              <h3>YÖKDİL Alanı</h3>
+              <p>Hazır kelime paketleri seçtiğiniz alana göre önceliklendirilir.</p>
+            </div>
+            <div class="sr-control">
+              <div class="choice-grid-3">
+                <button
+                  v-for="field in YOKDIL_FIELDS"
+                  :key="field.id"
+                  type="button"
+                  class="choice-tile compact"
+                  :class="{ active: examField === field.id }"
+                  @click="examField = field.id"
+                >
+                  <div class="ct-head">
+                    <strong>{{ field.name }}</strong>
+                    <span class="ct-radio" :class="{ checked: examField === field.id }">
+                      <AppIcon v-if="examField === field.id" name="check" :size="11" :stroke-width="2.6" />
+                    </span>
+                  </div>
+                  <span>{{ field.desc }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Hedef Puan</h3>
+              <p><strong>{{ targetScore }} puan</strong> için en az <strong>{{ requiredCorrect }} / 80 doğru</strong> gerekir.</p>
+            </div>
+            <div class="sr-control">
+              <div class="target-presets-row">
+                <button
+                  v-for="p in TARGET_SCORE_PRESETS"
+                  :key="p.score"
+                  type="button"
+                  class="score-chip"
+                  :class="{ active: Number(targetScore) === p.score }"
+                  @click="targetScore = p.score"
+                >
+                  <strong>{{ p.score }}</strong>
+                  <span>{{ p.note }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Önceki Sınav Geçmişi</h3>
+              <p>Hedefe kalan puan farkını hesaplamak için kullanılır.</p>
+            </div>
+            <div class="sr-control stack-sm">
+              <div class="seg-toggle">
+                <button
+                  type="button"
+                  class="seg-opt"
+                  :class="{ active: !hasTakenExam }"
+                  @click="hasTakenExam = false"
+                >
+                  İlk kez hazırlanıyorum
+                </button>
+                <button
+                  type="button"
+                  class="seg-opt"
+                  :class="{ active: hasTakenExam }"
+                  @click="hasTakenExam = true"
+                >
+                  Daha önce sınava girdim
+                </button>
+              </div>
+
+              <div v-if="hasTakenExam" class="prev-exam-grid">
+                <div class="form-group">
+                  <label>Girilen Sınav</label>
+                  <div class="seg-toggle compact">
+                    <button
+                      type="button"
+                      class="seg-opt"
+                      :class="{ active: prevExamType === 'yokdil' }"
+                      @click="prevExamType = 'yokdil'"
+                    >
+                      YÖKDİL
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-opt"
+                      :class="{ active: prevExamType === 'yds' }"
+                      @click="prevExamType = 'yds'"
+                    >
+                      YDS
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="pe-correct">Doğru</label>
+                  <input id="pe-correct" v-model="prevExamCorrect" type="number" min="0" max="80" class="form-input" placeholder="48" />
+                </div>
+                <div class="form-group">
+                  <label for="pe-wrong">Yanlış</label>
+                  <input id="pe-wrong" v-model="prevExamWrong" type="number" min="0" max="80" class="form-input" placeholder="24" />
+                </div>
+                <div class="form-group">
+                  <label for="pe-score">Alınan Puan</label>
+                  <input
+                    id="pe-score"
+                    v-model="prevExamScore"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.25"
+                    class="form-input"
+                    placeholder="60"
+                    @input="scoreManuallyEdited = true"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-footer">
+            <button type="submit" class="btn btn-primary" :disabled="savingExam">
+              <AppIcon v-if="!savingExam" name="check" :size="15" />
+              <span>{{ savingExam ? 'Güncelleniyor...' : 'Sınav Profilini Kaydet' }}</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- TAB 3: ACCOUNT SECURITY -->
+        <div v-else-if="activeTab === 'security'" class="sheet-body">
+          <form @submit.prevent="handleEmailUpdate" class="setting-row">
+            <div class="sr-label">
+              <h3>E-posta Adresi</h3>
+              <p>Giriş adresinizi değiştirmek için mevcut şifrenizi doğrulayın.</p>
+            </div>
+            <div class="sr-control stack-sm">
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="em-new">Yeni E-posta Adresi</label>
+                  <input
+                    id="em-new"
+                    v-model="newEmail"
+                    type="email"
+                    class="form-input"
+                    placeholder="yeni@email.com"
+                    autocomplete="email"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="em-pw">Mevcut Şifre</label>
+                  <input
+                    id="em-pw"
+                    v-model="emailPassword"
+                    type="password"
+                    class="form-input"
+                    placeholder="Onay için şifreniz"
+                    autocomplete="current-password"
+                  />
+                </div>
+              </div>
+              <p v-if="emailError" class="error-msg" role="alert">{{ emailError }}</p>
+              <div class="inline-submit">
+                <button type="submit" class="btn btn-primary btn-sm" :disabled="savingEmail">
+                  <AppIcon v-if="!savingEmail" name="check" :size="14" />
+                  <span>{{ savingEmail ? 'Güncelleniyor...' : 'E-postayı Güncelle' }}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <form @submit.prevent="handlePasswordUpdate" class="setting-row">
+            <div class="sr-label">
+              <h3>Şifre Değiştir</h3>
+              <p>En az 8 karakter, en az 1 harf ve 1 rakam içermelidir.</p>
+            </div>
+            <div class="sr-control stack-sm">
+              <div class="grid-3">
+                <div class="form-group">
+                  <label for="pw-cur">Mevcut Şifre</label>
+                  <div class="pw-wrap">
+                    <input
+                      id="pw-cur"
+                      v-model="currentPassword"
+                      :type="showCurrentPw ? 'text' : 'password'"
+                      class="form-input pw-input"
+                      placeholder="••••••••"
+                      autocomplete="current-password"
+                    />
+                    <button type="button" class="pw-eye" @click="showCurrentPw = !showCurrentPw">
+                      <AppIcon :name="showCurrentPw ? 'eye-off' : 'eye'" :size="15" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="pw-new">Yeni Şifre</label>
+                  <div class="pw-wrap">
+                    <input
+                      id="pw-new"
+                      v-model="newPassword"
+                      :type="showNewPw ? 'text' : 'password'"
+                      class="form-input pw-input"
+                      placeholder="Yeni şifreniz"
+                      autocomplete="new-password"
+                    />
+                    <button type="button" class="pw-eye" @click="showNewPw = !showNewPw">
+                      <AppIcon :name="showNewPw ? 'eye-off' : 'eye'" :size="15" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="pw-conf">Yeni Şifre Tekrarı</label>
+                  <input
+                    id="pw-conf"
+                    v-model="confirmPassword"
+                    :type="showNewPw ? 'text' : 'password'"
+                    class="form-input"
+                    placeholder="Şifreyi doğrulayın"
+                    autocomplete="new-password"
+                  />
                 </div>
               </div>
 
+              <div class="pw-rules" aria-label="Şifre kuralları">
+                <span class="pw-rule" :class="{ ok: newPwHasMinLen }">
+                  <AppIcon name="check" :size="12" :stroke-width="2.6" />
+                  <span>En az 8 karakter</span>
+                </span>
+                <span class="pw-rule" :class="{ ok: newPwHasLetter }">
+                  <AppIcon name="check" :size="12" :stroke-width="2.6" />
+                  <span>En az 1 harf</span>
+                </span>
+                <span class="pw-rule" :class="{ ok: newPwHasDigit }">
+                  <AppIcon name="check" :size="12" :stroke-width="2.6" />
+                  <span>En az 1 rakam</span>
+                </span>
+              </div>
+
+              <p v-if="passwordError" class="error-msg" role="alert">{{ passwordError }}</p>
+              <div class="inline-submit">
+                <button type="submit" class="btn btn-primary btn-sm" :disabled="savingPassword">
+                  <AppIcon v-if="!savingPassword" name="lock" :size="14" />
+                  <span>{{ savingPassword ? 'Güncelleniyor...' : 'Şifreyi Güncelle' }}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 4: APPEARANCE & DATA -->
+        <div v-else class="sheet-body">
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Görünüm Teması</h3>
+              <p>Üst menüdeki tema anahtarıyla anlık senkronize çalışır.</p>
+            </div>
+            <div class="sr-control">
               <div class="theme-cards">
                 <button
                   type="button"
@@ -985,56 +971,53 @@ function logout() {
                   </div>
                 </button>
               </div>
-            </section>
-
-            <section class="settings-card glass-card">
-              <div class="card-head">
-                <div>
-                  <span class="card-kicker">VERİ &amp; OTURUM</span>
-                  <h2>Hesap İşlemleri</h2>
-                </div>
-              </div>
-
-              <div class="session-footer first">
-                <div class="sf-text">
-                  <strong>Verilerimi Yedekle (JSON)</strong>
-                  <span>Profil bilgileriniz, tüm defter bölümleriniz ve kelimeleriniz tek dosyada indirilir.</span>
-                </div>
-                <button type="button" class="btn btn-ghost btn-sm" :disabled="exportingData" @click="exportAccountBackup">
-                  <AppIcon name="download" :size="14" />
-                  <span>{{ exportingData ? 'Hazırlanıyor...' : 'Yedeği İndir' }}</span>
-                </button>
-              </div>
-
-              <div class="session-footer">
-                <div class="sf-text">
-                  <strong>Oturumu Kapat</strong>
-                  <span>Bu tarayıcıdaki aktif oturumunuzu sonlandırır.</span>
-                </div>
-                <button type="button" class="btn btn-ghost btn-sm" @click="logout">
-                  <AppIcon name="logout" :size="14" />
-                  <span>Çıkış Yap</span>
-                </button>
-              </div>
-
-              <div class="session-footer">
-                <div class="sf-text">
-                  <strong>Hesabı Kalıcı Olarak Sil</strong>
-                  <span>Hesabınız, tüm kelime defterleriniz ve çalışma geçmişiniz geri döndürülemez biçimde silinir.</span>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  @click="showDeleteModal = true; deletePassword = ''; deleteError = ''"
-                >
-                  <AppIcon name="trash" :size="14" />
-                  <span>Hesabı Sil</span>
-                </button>
-              </div>
-            </section>
+            </div>
           </div>
-        </main>
-      </div>
+
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Veri Yedekleme</h3>
+              <p>Profilinizi, tüm bölümlerinizi ve kelimelerinizi JSON olarak indirin.</p>
+            </div>
+            <div class="sr-control action-align">
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="exportingData" @click="exportAccountBackup">
+                <AppIcon name="download" :size="14" />
+                <span>{{ exportingData ? 'Hazırlanıyor...' : 'JSON Yedeği İndir' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="sr-label">
+              <h3>Oturum Yönetimi</h3>
+              <p>Bu tarayıcıdaki aktif oturumunuzu güvenli biçimde kapatın.</p>
+            </div>
+            <div class="sr-control action-align">
+              <button type="button" class="btn btn-ghost btn-sm" @click="logout">
+                <AppIcon name="logout" :size="14" />
+                <span>Oturumu Kapat</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row danger-row">
+            <div class="sr-label">
+              <h3>Hesabı Kalıcı Sil</h3>
+              <p>Hesabınız, tüm kelime defterleriniz, ders notlarınız ve ekli dosyalarınız kalıcı olarak silinir.</p>
+            </div>
+            <div class="sr-control action-align">
+              <button
+                type="button"
+                class="btn btn-danger-outline btn-sm"
+                @click="showDeleteModal = true; deletePassword = ''; deleteError = ''"
+              >
+                <AppIcon name="trash" :size="14" />
+                <span>Hesabı Sil</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
 
     <!-- Delete Account Confirmation Modal -->
@@ -1045,7 +1028,7 @@ function logout() {
             <div class="modal-box">
               <div class="modal-head">
                 <div>
-                  <span class="card-kicker">KALICI İŞLEM</span>
+                  <span class="modal-kicker">KALICI İŞLEM</span>
                   <h2>Hesabınızı Silmek İstediğinize Emin misiniz?</h2>
                 </div>
                 <button
@@ -1100,7 +1083,7 @@ function logout() {
 <style scoped>
 .profile-content {
   padding: 2rem 1.5rem 5rem;
-  max-width: 1120px;
+  max-width: 960px;
 }
 
 .toast-banner {
@@ -1117,14 +1100,14 @@ function logout() {
   font-weight: 600;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--success);
+  border-left: 3px solid #163a2c;
   color: var(--text-primary);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
   max-width: min(440px, calc(100vw - 32px));
 }
 
 .toast-banner.error {
-  border-left-color: var(--error);
+  border-left-color: #8e3535;
 }
 
 .toast-close {
@@ -1134,86 +1117,46 @@ function logout() {
   margin-left: auto;
 }
 
-.profile-page-head {
+/* UNIFIED HORIZONTAL ACCOUNT HERO */
+.account-hero {
+  padding: 1.45rem 1.65rem;
+  border-top: 3px solid #162922;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
   margin-bottom: 1.5rem;
 }
 
-.profile-page-head h1 {
-  font-size: clamp(1.55rem, 3vw, 1.95rem);
-  font-weight: 800;
-  line-height: 1.15;
+[data-theme="dark"] .account-hero {
+  border-top-color: #d6c8ae;
 }
 
-/* Executive Two-Column Settings Layout */
-.profile-layout {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 1.35rem;
-  align-items: start;
-}
-
-.profile-sidebar {
+.ah-left {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  position: sticky;
-  top: 78px;
+  align-items: center;
+  gap: 1.15rem;
+  min-width: 0;
 }
 
-/* Identity Card with Warm Editorial Linen Header Band */
-.identity-card {
-  overflow: hidden;
-  padding: 0;
-}
-
-.id-banner {
-  height: 74px;
-  background: linear-gradient(145deg, #f3efe6 0%, #e7dfd0 100%);
-  border-bottom: 1px solid #dcd3c3;
-  background-image:
-    linear-gradient(145deg, rgba(243, 239, 230, 0.92), rgba(231, 223, 208, 0.92)),
-    linear-gradient(to right, rgba(28, 24, 18, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(28, 24, 18, 0.055) 1px, transparent 1px);
-  background-size: 100% 100%, 22px 22px, 22px 22px;
-}
-
-[data-theme="dark"] .id-banner {
-  background: linear-gradient(145deg, #1b1a17 0%, #141311 100%);
-  border-bottom-color: rgba(214, 200, 174, 0.16);
-}
-
-.id-body {
-  padding: 0 1.25rem 1.25rem;
-}
-
-.avatar-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: -38px;
-  margin-bottom: 0.85rem;
-}
-
-.avatar-shell {
-  padding: 3px;
-  border-radius: 18px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.25);
+.avatar-box {
+  flex-shrink: 0;
 }
 
 .avatar-btn {
   position: relative;
-  width: 72px;
-  height: 72px;
-  border-radius: 14px;
+  width: 78px;
+  height: 78px;
+  border-radius: 17px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(155deg, #1b3128 0%, #101d18 100%);
+  border: 1px solid var(--border-strong);
   color: #f6f4ee;
+  box-shadow: 0 8px 20px -10px rgba(16, 29, 24, 0.35);
 }
 
 .avatar-img {
@@ -1225,7 +1168,7 @@ function logout() {
 
 .avatar-monogram {
   font-family: var(--font-display);
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   font-weight: 800;
 }
 
@@ -1250,292 +1193,280 @@ function logout() {
   display: none;
 }
 
-.avatar-mini-btns {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding-bottom: 0.2rem;
+.ah-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
-.mini-pill-btn {
-  display: inline-flex;
+.ah-name-row {
+  display: flex;
   align-items: center;
-  gap: 0.32rem;
-  height: 28px;
-  padding: 0 0.6rem;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-primary);
-  color: var(--text-secondary);
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.ah-name-row h1 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.ah-exam-pill {
   font-size: 0.74rem;
   font-weight: 600;
-  transition: all 0.14s ease;
-}
-
-.mini-pill-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-}
-
-.mini-pill-btn.del:hover {
-  color: var(--error);
-  border-color: rgba(220, 38, 38, 0.38);
-}
-
-.id-name {
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.id-email {
-  font-size: 0.81rem;
-  color: var(--text-muted);
-  margin-top: 0.1rem;
-  word-break: break-all;
-}
-
-.id-exam-tag {
-  display: inline-block;
-  margin-top: 0.65rem;
-  font-family: var(--font-mono);
-  font-size: 0.69rem;
-  font-weight: 600;
-  color: #2f4d40;
-  background: #edf2ef;
-  border: 1px solid #cedad3;
-  padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-}
-
-[data-theme="dark"] .id-exam-tag {
-  color: #b7cfc3;
-  background: rgba(182, 206, 194, 0.09);
-  border-color: rgba(182, 206, 194, 0.18);
-}
-
-.id-note {
-  font-size: 0.81rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-top: 0.55rem;
-}
-
-.id-bio {
-  font-size: 0.8rem;
-  font-style: italic;
   color: var(--text-secondary);
-  margin-top: 0.35rem;
-  line-height: 1.5;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  padding: 0.2rem 0.62rem;
+  border-radius: 7px;
 }
 
-.id-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.25rem;
-  margin-top: 1rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border);
-  text-align: center;
+.ah-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
 }
 
-.ids-val {
-  display: block;
+.ah-dot {
+  color: var(--border-strong);
+}
+
+.ah-photo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.ah-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: transparent;
+  padding: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: color 0.14s ease;
+}
+
+.ah-link-btn:hover {
+  color: var(--text-primary);
+}
+
+.ah-link-btn.danger:hover {
+  color: #8e3535;
+}
+
+[data-theme="dark"] .ah-link-btn.danger:hover {
+  color: #dca0a0;
+}
+
+.ah-stats {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding-left: 1.35rem;
+  border-left: 1px solid var(--border);
+}
+
+.ahs-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 48px;
+}
+
+.ahs-val {
   font-family: var(--font-mono);
-  font-size: 0.98rem;
+  font-size: 1.12rem;
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
-.ids-lbl {
-  display: block;
-  font-size: 0.66rem;
+.ahs-lbl {
+  font-size: 0.71rem;
   color: var(--text-muted);
   margin-top: 0.12rem;
 }
 
-.id-since {
-  margin-top: 0.85rem;
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 0.69rem;
-  color: var(--text-muted);
-}
-
-/* Vertical Side Navigation */
-.side-nav {
-  padding: 0.45rem;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.snav-item {
-  width: 100%;
+/* CLEAN HORIZONTAL UNDERLINE TAB BAR */
+.tab-bar {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.7rem 0.78rem;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  text-align: left;
-  transition: all 0.14s ease;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
 }
 
-.snav-item:hover {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-.snav-item.active {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-
-.snav-ic {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+.tab-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.72rem 0.95rem;
+  background: transparent;
   color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.snav-item.active .snav-ic {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
-  color: var(--btn-primary-text);
-}
-
-.snav-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.snav-text strong {
-  font-size: 0.855rem;
-  font-weight: 700;
-  color: inherit;
-  line-height: 1.25;
-}
-
-.snav-text small {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Right Canvas */
-.profile-canvas {
-  min-width: 0;
-}
-
-.canvas-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-}
-
-.settings-card {
-  padding: 1.65rem 1.75rem;
-}
-
-.card-head {
-  margin-bottom: 1.35rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.card-kicker {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-bottom: 0.22rem;
+  white-space: nowrap;
+  transition: color 0.15s ease;
 }
 
-.card-head h2 {
-  font-size: 1.2rem;
-  font-weight: 800;
+.tab-btn:hover {
+  color: var(--text-primary);
 }
 
-.card-sub {
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-  margin-top: 0.25rem;
+.tab-btn.active {
+  color: var(--text-primary);
 }
 
-.settings-form {
+.tab-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 99px;
+  background: #162922;
+}
+
+[data-theme="dark"] .tab-btn.active::after {
+  background: #d6c8ae;
+}
+
+/* HORIZONTAL-ROW SETTINGS SHEET */
+.settings-sheet {
+  overflow: hidden;
+}
+
+.sheet-body {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 1.75rem;
+  padding: 1.55rem 1.75rem;
+  border-bottom: 1px solid var(--border);
+  align-items: start;
+}
+
+.setting-row:last-of-type {
+  border-bottom: none;
+}
+
+.sr-label h3 {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+}
+
+.sr-label p {
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.sr-label strong {
+  color: var(--text-primary);
+}
+
+.sr-control {
+  min-width: 0;
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.action-align {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.sheet-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 1.15rem 1.75rem;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border);
+}
+
+.inline-submit {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 0.8rem;
 }
 
 .label-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.char-counter,
-.mono-meta {
+.char-counter {
   font-family: var(--font-mono);
-  font-size: 0.73rem;
+  font-size: 0.71rem;
   color: var(--text-muted);
 }
 
 .bio-textarea {
   resize: vertical;
-  min-height: 98px;
+  min-height: 86px;
 }
 
+/* Daily Goal Row */
 .goal-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .goal-presets {
   display: flex;
-  gap: 0.45rem;
   flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .goal-chip {
-  padding: 0.48rem 0.85rem;
+  padding: 0.44rem 0.78rem;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg-primary);
   color: var(--text-secondary);
-  font-size: 0.83rem;
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
   font-weight: 600;
   transition: all 0.14s ease;
 }
@@ -1546,54 +1477,59 @@ function logout() {
 }
 
 .goal-chip.active {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  border-color: var(--btn-primary-border);
+  background: #162922;
+  border-color: #162922;
+  color: #f6f4ee;
+}
+
+[data-theme="dark"] .goal-chip.active {
+  background: #ece4d5;
+  border-color: #ece4d5;
+  color: #14241e;
 }
 
 .goal-custom {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 .goal-input {
-  width: 78px;
+  width: 74px;
   text-align: center;
   font-family: var(--font-mono);
   font-weight: 700;
-  padding: 0.46rem 0.55rem;
+  padding: 0.42rem 0.5rem;
 }
 
 .goal-unit {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
-  font-weight: 600;
 }
 
+/* Exam Choice Tiles */
 .choice-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem;
+  gap: 0.75rem;
 }
 
 .choice-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .choice-tile {
-  padding: 0.95rem 1.05rem;
+  padding: 0.9rem 1rem;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-primary);
   text-align: left;
-  color: var(--text-primary);
   display: flex;
   flex-direction: column;
-  gap: 0.32rem;
-  transition: all 0.15s ease;
+  gap: 0.25rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .choice-tile:hover {
@@ -1601,9 +1537,14 @@ function logout() {
 }
 
 .choice-tile.active {
-  border-color: var(--text-primary);
+  border-color: #162922;
   background: var(--bg-elevated);
-  box-shadow: 0 0 0 1px var(--text-primary);
+  box-shadow: 0 0 0 1px #162922;
+}
+
+[data-theme="dark"] .choice-tile.active {
+  border-color: #d6c8ae;
+  box-shadow: 0 0 0 1px #d6c8ae;
 }
 
 .ct-head {
@@ -1613,14 +1554,15 @@ function logout() {
   gap: 0.5rem;
 }
 
-.ct-head strong {
-  font-size: 0.94rem;
+.choice-tile strong {
+  font-size: 0.9rem;
+  color: var(--text-primary);
 }
 
-.choice-tile > span {
-  font-size: 0.79rem;
+.choice-tile span {
+  font-size: 0.76rem;
   color: var(--text-secondary);
-  line-height: 1.45;
+  line-height: 1.42;
 }
 
 .ct-radio {
@@ -1631,13 +1573,19 @@ function logout() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: #f6f4ee;
   flex-shrink: 0;
 }
 
 .ct-radio.checked {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
-  color: var(--btn-primary-text);
+  background: #162922;
+  border-color: #162922;
+}
+
+[data-theme="dark"] .ct-radio.checked {
+  background: #ece4d5;
+  border-color: #ece4d5;
+  color: #14241e;
 }
 
 .target-presets-row {
@@ -1654,13 +1602,13 @@ function logout() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.12rem;
+  gap: 0.1rem;
   transition: all 0.14s ease;
 }
 
 .score-chip strong {
   font-family: var(--font-mono);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   color: var(--text-primary);
 }
 
@@ -1671,22 +1619,32 @@ function logout() {
 }
 
 .score-chip.active {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-border);
+  background: #162922;
+  border-color: #162922;
 }
 
 .score-chip.active strong,
 .score-chip.active span {
-  color: var(--btn-primary-text);
+  color: #f6f4ee;
+}
+
+[data-theme="dark"] .score-chip.active {
+  background: #ece4d5;
+  border-color: #ece4d5;
+}
+
+[data-theme="dark"] .score-chip.active strong,
+[data-theme="dark"] .score-chip.active span {
+  color: #14241e;
 }
 
 .seg-toggle {
   display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
+  padding: 3px;
+  border-radius: 9px;
   background: var(--bg-primary);
   border: 1px solid var(--border);
+  gap: 2px;
   align-self: flex-start;
 }
 
@@ -1695,7 +1653,7 @@ function logout() {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.83rem;
+  font-size: 0.8rem;
   font-weight: 600;
   transition: all 0.14s ease;
 }
@@ -1703,19 +1661,17 @@ function logout() {
 .seg-opt.active {
   background: var(--bg-elevated);
   color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .prev-exam-grid {
   display: grid;
   grid-template-columns: auto repeat(3, minmax(0, 1fr));
-  gap: 0.8rem;
-  margin-top: 0.85rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--border);
+  gap: 0.75rem;
   align-items: end;
 }
 
+/* Password Rules */
 .pw-wrap {
   position: relative;
   display: flex;
@@ -1724,16 +1680,16 @@ function logout() {
 
 .pw-input {
   width: 100%;
-  padding-right: 2.4rem;
+  padding-right: 2.4rem !important;
 }
 
 .pw-eye {
   position: absolute;
-  right: 0.65rem;
+  right: 0.55rem;
   background: transparent;
   color: var(--text-muted);
   display: inline-flex;
-  padding: 0.2rem;
+  padding: 0.25rem;
 }
 
 .pw-eye:hover {
@@ -1742,65 +1698,84 @@ function logout() {
 
 .pw-rules {
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
   flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .pw-rule {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  font-size: 0.75rem;
-  font-weight: 500;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
   color: var(--text-muted);
 }
 
 .pw-rule.ok {
-  color: var(--success);
-  font-weight: 600;
+  color: #163a2c;
+  border-color: rgba(22, 58, 44, 0.3);
+  background: rgba(22, 58, 44, 0.06);
 }
 
-.form-footer {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--border);
+[data-theme="dark"] .pw-rule.ok {
+  color: #a9cebc;
+  border-color: rgba(142, 184, 163, 0.3);
+  background: rgba(142, 184, 163, 0.1);
+}
+
+.error-msg {
+  padding: 0.68rem 0.9rem;
+  border-radius: 9px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid #8e3535;
+  color: var(--text-primary);
+  font-size: 0.83rem;
 }
 
 /* Theme Cards */
 .theme-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.95rem;
+  gap: 0.85rem;
+  max-width: 440px;
 }
 
 .theme-card {
-  padding: 0.9rem;
-  border-radius: 12px;
+  padding: 0.85rem;
+  border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--bg-primary);
-  text-align: left;
-  color: var(--text-primary);
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
-  transition: all 0.15s ease;
+  gap: 0.65rem;
+  text-align: left;
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .theme-card.active {
-  border-color: var(--text-primary);
-  box-shadow: 0 0 0 1px var(--text-primary);
+  border-color: #162922;
+  box-shadow: 0 0 0 1px #162922;
+}
+
+[data-theme="dark"] .theme-card.active {
+  border-color: #d6c8ae;
+  box-shadow: 0 0 0 1px #d6c8ae;
 }
 
 .tc-preview {
-  height: 74px;
+  height: 62px;
   border-radius: 8px;
-  padding: 0.68rem;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 0.48rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  justify-content: space-between;
 }
 
 .tc-light {
@@ -1808,22 +1783,23 @@ function logout() {
 }
 
 .tc-light .tc-bar {
-  height: 11px;
+  height: 10px;
   width: 45%;
   border-radius: 4px;
-  background: #14241e;
+  background: #162922;
 }
 
 .tc-light .tc-lines span {
   display: block;
-  height: 7px;
+  height: 6px;
   border-radius: 4px;
   background: #d4d4d8;
   margin-bottom: 5px;
 }
 
 .tc-light .tc-lines span:last-child {
-  width: 72%;
+  width: 70%;
+  margin-bottom: 0;
 }
 
 .tc-dark {
@@ -1831,57 +1807,56 @@ function logout() {
 }
 
 .tc-dark .tc-bar {
-  height: 11px;
+  height: 10px;
   width: 45%;
   border-radius: 4px;
-  background: #edf2ef;
+  background: #e4e4e7;
 }
 
 .tc-dark .tc-lines span {
   display: block;
-  height: 7px;
+  height: 6px;
   border-radius: 4px;
   background: #232328;
   margin-bottom: 5px;
 }
 
 .tc-dark .tc-lines span:last-child {
-  width: 72%;
+  width: 70%;
+  margin-bottom: 0;
 }
 
 .tc-meta {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.87rem;
+  font-size: 0.85rem;
 }
 
-.session-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-top: 1.05rem;
-  margin-top: 1.05rem;
-  border-top: 1px solid var(--border);
-  flex-wrap: wrap;
+.btn-danger-outline {
+  background: transparent;
+  border: 1px solid rgba(142, 53, 53, 0.36);
+  color: #8e3535;
 }
 
-.session-footer.first {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
+.btn-danger-outline:hover {
+  background: rgba(142, 53, 53, 0.08);
+  border-color: #8e3535;
 }
 
-.sf-text strong {
-  display: block;
-  font-size: 0.91rem;
-  color: var(--text-primary);
+[data-theme="dark"] .btn-danger-outline {
+  color: #dca0a0;
+  border-color: rgba(201, 123, 123, 0.36);
 }
 
-.sf-text span {
-  font-size: 0.81rem;
-  color: var(--text-secondary);
+.btn-danger-solid {
+  background: #8e3535;
+  color: #ffffff;
+  border: 1px solid #7a2c2c;
+}
+
+.btn-danger-solid:hover {
+  background: #772a2a;
 }
 
 /* Delete Modal */
@@ -1917,6 +1892,16 @@ function logout() {
   border: 1px solid var(--border);
   border-radius: 15px;
   padding: 1.6rem 1.7rem;
+}
+
+.modal-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
 }
 
 .modal-head {
@@ -1966,33 +1951,62 @@ function logout() {
   border-top: 1px solid var(--border);
 }
 
-@media (max-width: 920px) {
-  .profile-layout {
+@media (max-width: 820px) {
+  .ah-stats {
+    width: 100%;
+    padding-left: 0;
+    padding-top: 1rem;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    justify-content: space-between;
+  }
+
+  .setting-row {
     grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 1.35rem 1.25rem;
   }
 
-  .profile-sidebar {
-    position: static;
+  .action-align {
+    justify-content: flex-start;
   }
 
-  .side-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem;
+  .prev-exam-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 640px) {
   .profile-content {
     padding: 1.35rem 1rem 5.5rem;
   }
 
-  .side-nav {
-    grid-template-columns: 1fr;
+  .account-hero {
+    padding: 1.15rem;
   }
 
-  .settings-card {
-    padding: 1.25rem;
+  .ah-left {
+    align-items: flex-start;
+    gap: 0.9rem;
+    width: 100%;
+  }
+
+  .avatar-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+  }
+
+  .avatar-monogram {
+    font-size: 1.22rem;
+  }
+
+  .ah-name-row h1 {
+    font-size: 1.15rem;
+  }
+
+  .ah-meta {
+    word-break: break-word;
   }
 
   .grid-2,
@@ -2008,8 +2022,11 @@ function logout() {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .form-footer .btn,
-  .session-footer .btn {
+  .sheet-footer {
+    padding: 1rem 1.25rem;
+  }
+
+  .sheet-footer .btn {
     width: 100%;
   }
 }
